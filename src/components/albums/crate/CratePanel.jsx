@@ -47,7 +47,8 @@ export default function CratePanel({ label, toggle, sound = null, front, total, 
   const n = front ? Math.max(front.n, total ?? 0) : 0;
   const rows = front && !front.divider ? facts(info) : [];
   // 제목 색: 커버 색을 잉크에 섞음. 35%만 — 흰 커버여도 종이 위에서 대비 3:1 이 나오게 (예전 55% 는 밝은 커버에서 2:1)
-  const tint = { color: `color-mix(in oklab, ${front?.color || "var(--ink)"} 35%, var(--ink))` };
+  //  Listening 은 바탕이 그 앨범 색으로 물듦(ListenFluid) → 제목까지 같은 색이면 밝은 커버에서 대비가 2:1 로 떨어짐. 제목은 잉크 그대로
+  const tint = { color: L ? "var(--ink)" : `color-mix(in oklab, ${front?.color || "var(--ink)"} 35%, var(--ink))` };
   const canListen = !!info?.youtube_playlist_id;
   const at = front && !front.divider && n > 0 ? (front.i + 0.5) / n : 0;
 

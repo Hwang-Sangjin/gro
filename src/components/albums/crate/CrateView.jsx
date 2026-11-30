@@ -7,6 +7,7 @@
 // 카드 정보는 그리드 DOM([data-album-card])에서 읽음 → 장르·탭·검색으로 걸러진 지금 그리드 그대로
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { useAlbumTransition } from "@/components/album/AlbumTransitionProvider";
 import { createClient } from "@/utils/supabase/client";
 import useAuthUser from "@/lib/useAuthUser";
@@ -17,6 +18,8 @@ import CratePanel from "./CratePanel";
 import SoundToggle from "@/components/albums/SoundToggle";
 import { useCrate } from "@/components/crate/CrateProvider";
 import { GENRE_ITEMS } from "@/components/albums/GenreBar";
+
+const ListenFluid = dynamic(() => import("./ListenFluid"), { ssr: false });   // Listen 배경 (처음 Listen 에 들어갈 때 불러옴)
 
 const SERIF = "font-['Grooves_Display','Hahmlet',Georgia,serif]";
 const EASE = "ease-[cubic-bezier(0.22,1,0.36,1)]";
@@ -228,7 +231,7 @@ export default function CrateView({ gridRef, view, onViewChange, title, total = 
         if (picked) autoRef.current = c.slug;   // Listening 에서 책등을 눌러 올린 판은 바로 틂
         // 번호 · 전체 수는 판만 셈 (칸막이들은 빼고)
         const list = cardsRef.current, before = list.slice(0, i).filter((x) => !x.divider).length;
-        setFront({ i: before, n: list.filter((x) => !x.divider).length, letter: c.letter || null, divider: !!c.divider, title: c.title, artist: c.artist, color: c.color, slug: c.slug, isNew: !!c.isNew });
+        setFront({ i: before, n: list.filter((x) => !x.divider).length, letter: c.letter || null, divider: !!c.divider, title: c.title, artist: c.artist, color: c.color, image: c.image || null, slug: c.slug, isNew: !!c.isNew });
       },
       onOpen: (i, rect) => openRef.current?.(i, rect),
       onPeel: () => { if (SFX) sfx?.current?.play("flip"); },   // 스티커가 떼어지는 소리
@@ -413,6 +416,11 @@ export default function CrateView({ gridRef, view, onViewChange, title, total = 
   //   곧이어 새 판을 틀기 시작해도 다시 보지 않았음 → 그릴 때마다 계산해 값이 바뀌면 엔진에 알림)
   const spinning = spin && !!front && playingRef.current?.slug === front.slug;
   useEffect(() => { engineRef.current?.setPlaying(spinning); }, [spinning]);
+  // Listening 배경 (ListenFluid): 무대에 판이 있는 동안 종이가 그 앨범 색으로 서서히 물듦. Crate · Grid 로 가면 종이색으로 돌아감
+  //  한 번 Listen 에 들어간 뒤에만 만듦 (Grid · Crate 만 쓰는 동안은 WebGL 을 하나 더 띄우지 않게)
+  const tinted = shown && view === "listen" && mode3d === "listen" && !!front && !front.divider;
+  const [fluid, setFluid] = useState(false);
+  useEffect(() => { if (tinted) setFluid(true); }, [tinted]);
   // Listening: Now spinning 카드는 선반 오른쪽 끝에 놓임 → 그만큼 선반을 비움
   useEffect(() => { engineRef.current?.setCardSpace(music.active); }, [music.active]);
   // Listening 에서 책등을 눌러 올린 판: 상세(재생목록)가 도착하면 바로 틂
@@ -454,6 +462,14 @@ export default function CrateView({ gridRef, view, onViewChange, title, total = 
         <div aria-hidden="true" className="absolute inset-0 -z-10" style={{ opacity: "calc(1 - var(--crate-m))" }}>
           <div className="absolute inset-0 bg-(--bg)" />
           <div className="absolute inset-0 bg-(--paper-surface,var(--bg)) bg-(image:--paper-texture-image) bg-repeat bg-blend-soft-light opacity-(--paper-texture-opacity) [background-size:var(--paper-texture-size)_var(--paper-texture-size)]" />
+          {/* Listening: 앨범 색으로 물드는 흐르는 배경 + 그 위의 종이 결. 판이 무대에 오른 뒤 천천히 나타나고, 떠날 때는 조금 빨리 빠짐.
+              맨 위는 헤더(종이색)와 이어지게 서서히 사라짐 */}
+          {fluid && (
+            <div className={`absolute inset-0 isolate [mask-image:linear-gradient(to_bottom,transparent_0,transparent_90px,#000_300px)] transition-opacity ease-in-out motion-reduce:transition-none ${tinted ? "opacity-100 delay-[700ms] duration-[2200ms]" : "opacity-0 duration-[1100ms]"}`}>
+              <ListenFluid on={tinted} color={front?.color} image={front?.image} playing={spinning} className="absolute inset-0 h-full w-full" />
+              <span className="absolute inset-0 bg-(image:--paper-texture-image) bg-[length:var(--paper-texture-size)_var(--paper-texture-size)] bg-repeat opacity-(--paper-texture-opacity) mix-blend-soft-light" />
+            </div>
+          )}
         </div>
         {/* 글자: 크레이트를 떠나자마자 빠지고, 돌아오면 판들이 거의 다 꽂힐 때 나타남 (CratePanel) */}
         <CratePanel spinning={spinning} cardUp={music.active} marks={marks} onJump={(i) => engineRef.current?.goTo(i)} label={title} front={front} total={total} info={info} kind={kind} listening={listening} mode={mode3d}

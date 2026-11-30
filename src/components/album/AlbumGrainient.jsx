@@ -26,16 +26,17 @@ const LOOK = {
   resolution: 0.6,   // 렌더 해상도 배율 (CSS 픽셀 기준)
 };
 
-const VERT = `#version 300 es
+// 셰이더 · 색 계산은 Listen 보기의 배경(albums/crate/ListenFluid)도 같이 씀
+export const VERT = `#version 300 es
 in vec2 aPos;
 void main() { gl_Position = vec4(aPos, 0.0, 1.0); }`;
 
-const FRAG = `#version 300 es
+export const FRAG = `#version 300 es
 precision highp float;
 uniform vec2 uRes;
 uniform float uTime;
 uniform vec3 uC1, uC2, uC3;
-uniform float uWarp, uScale, uWave, uGrain, uAccentMix;
+uniform float uWarp, uScale, uWave, uGrain, uAccentMix, uSharp, uAccentAt;
 out vec4 outColor;
 
 vec2 hash2(vec2 p) {
@@ -65,8 +66,10 @@ void main() {
   vec2 q = vec2(fbm(p + vec2(0.0, t * 0.7)), fbm(p + vec2(5.2, 1.3) - t * 0.6));
   vec2 r = vec2(fbm(p + uWarp * q + vec2(1.7, 9.2) + t * 0.35), fbm(p + uWarp * q + vec2(8.3, 2.8) - t * 0.3));
   float f = fbm(p + uWarp * r);
-  float a = smoothstep(-0.32, 0.38, f);
-  float b = smoothstep(0.02, 0.5, r.x + 0.35 * q.y);
+  // 색이 섞이는 경계의 폭 (uSharp 1 = 앨범 상세의 폭, 클수록 경계가 또렷함)
+  float a = smoothstep(0.03 - 0.35 / uSharp, 0.03 + 0.35 / uSharp, f);
+  // uAccentAt: 3번 색이 나타나는 문턱 (0.26 = 앨범 상세, 낮출수록 넓게 나타남)
+  float b = smoothstep(uAccentAt - 0.24 / uSharp, uAccentAt + 0.24 / uSharp, r.x + 0.35 * q.y);
   vec3 col = mix(uC2, uC1, a);
   col = mix(col, uC3, b * uAccentMix);
   col += uGrain * grain(gl_FragCoord.xy);
@@ -74,7 +77,7 @@ void main() {
 }`;
 
 // ── 색 계산 ──
-function hexToHsl(hex) {
+export function hexToHsl(hex) {
   const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
   const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
   if (max === min) return [0, 0, l];
@@ -82,12 +85,12 @@ function hexToHsl(hex) {
   const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
   return [h * 60, s, l];
 }
-function hslToRgb(h, s, l) {
+export function hslToRgb(h, s, l) {
   h = ((h % 360) + 360) % 360; s = Math.min(1, Math.max(0, s)); l = Math.min(0.96, Math.max(0.04, l));
   const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
   return [0, 8, 4].map(n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))));
 }
-const toHex = c => "#" + c.map(v => Math.round(v * 255).toString(16).padStart(2, "0")).join("");
+export const toHex = c => "#" + c.map(v => Math.round(v * 255).toString(16).padStart(2, "0")).join("");
 // 커버 색 → 3톤. 글자색(ink)과의 대비가 4.5:1 아래로 떨어지면 그 톤만 커버 색 쪽으로 당김
 export function grainientColors(hex, ink, accent) {
   const [h, s, l] = hexToHsl(hex);
@@ -185,6 +188,8 @@ export default function AlbumGrainient({ color, ink, image, className = "" }) {
     gl.uniform1f(u("uWave"), LOOK.wave);
     gl.uniform1f(u("uGrain"), LOOK.grain);
     gl.uniform1f(u("uAccentMix"), LOOK.accentMix);
+    gl.uniform1f(u("uSharp"), 1);
+    gl.uniform1f(u("uAccentAt"), 0.26);
 
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const start = performance.now() - Math.random() * 60000; // 앨범마다 다른 무늬에서 시작
