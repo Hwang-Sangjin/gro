@@ -37,6 +37,7 @@ uniform vec2 uRes;
 uniform float uTime;
 uniform vec3 uC1, uC2, uC3;
 uniform float uWarp, uScale, uWave, uGrain, uAccentMix;
+uniform vec2 uThird;   // 3번 색이 나타나는 구간 (앨범 상세 0.02 … 0.5 · Listen 은 더 넓게)
 out vec4 outColor;
 
 vec2 hash2(vec2 p) {
@@ -67,7 +68,7 @@ void main() {
   vec2 r = vec2(fbm(p + uWarp * q + vec2(1.7, 9.2) + t * 0.35), fbm(p + uWarp * q + vec2(8.3, 2.8) - t * 0.3));
   float f = fbm(p + uWarp * r);
   float a = smoothstep(-0.32, 0.38, f);
-  float b = smoothstep(0.02, 0.5, r.x + 0.35 * q.y);
+  float b = smoothstep(uThird.x, uThird.y, r.x + 0.35 * q.y);
   vec3 col = mix(uC2, uC1, a);
   col = mix(col, uC3, b * uAccentMix);
   col += uGrain * grain(gl_FragCoord.xy);
@@ -186,6 +187,7 @@ export default function AlbumGrainient({ color, ink, image, className = "" }) {
     gl.uniform1f(u("uWave"), LOOK.wave);
     gl.uniform1f(u("uGrain"), LOOK.grain);
     gl.uniform1f(u("uAccentMix"), LOOK.accentMix);
+    gl.uniform2f(u("uThird"), 0.02, 0.5);
 
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const start = performance.now() - Math.random() * 60000; // 앨범마다 다른 무늬에서 시작

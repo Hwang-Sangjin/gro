@@ -46,7 +46,8 @@ const lerpPose = (a, b, t, o) => { for (const k of KEYS) o[k] = a[k] + (b[k] - a
 
 // onPeel(): 스티커를 떼어 냄 (소리용)
 // onToggle(): Listening 에서 턴테이블을 누름 (재생 · 멈춤)
-export function createCrateEngine({ host, onFront, onOpen, onSettled, onPeel, onToggle }) {
+// onReady(bool): Listening 무대가 다 나와 가만히 있음 (들어오는 중 · 판을 바꾸는 중이 아님)
+export function createCrateEngine({ host, onFront, onOpen, onSettled, onPeel, onToggle, onReady }) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -812,7 +813,7 @@ export function createCrateEngine({ host, onFront, onOpen, onSettled, onPeel, on
     // 판 위에서는 마우스 커서 자체가 "Click to play" 동그라미로 바뀜 (CratePanel 이 --disc-mx · --disc-my 자리에 그림) → 원래 커서는 숨김
     if (over !== hint.over) { hint.over = over; host.style.setProperty('--disc-hover', String(over)); canvas.style.cursor = over ? 'none' : ''; }
     if (over) { host.style.setProperty('--disc-mx', `${hx.toFixed(1)}px`); host.style.setProperty('--disc-my', `${hy.toFixed(1)}px`); }
-    if (ready !== hint.ready) { hint.ready = ready; host.style.setProperty('--stage-ready', String(ready)); }
+    if (ready !== hint.ready) { hint.ready = ready; host.style.setProperty('--stage-ready', String(ready)); onReady?.(!!ready); }
     // 3D 판이 그 자리에 그려진 뒤에 그리드 커버를 숨김 (한 프레임도 비지 않게)
     for (const el of toHide) hideArt(el, true);
     toHide.length = 0;

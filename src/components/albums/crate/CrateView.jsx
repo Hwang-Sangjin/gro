@@ -210,6 +210,7 @@ export default function CrateView({ gridRef, view, onViewChange, title, total = 
   const modeRef = useRef("grid");
   const [mode3d, setMode3d] = useState("crate");   // 덮개가 지금 어느 3D 보기인지 (글자 층의 자리가 다름)
   const autoRef = useRef(null), listenRef = useRef(null);
+  const [stageReady, setStageReady] = useState(false);
 
   const page = () => hostRef.current?.closest(".page");
   const lockPage = (on) => page()?.dispatchEvent(new Event(on ? "page:lock" : "page:unlock"));
@@ -232,11 +233,12 @@ export default function CrateView({ gridRef, view, onViewChange, title, total = 
         if (picked) autoRef.current = c.slug;   // Listening 에서 책등을 눌러 올린 판은 바로 틂
         // 번호 · 전체 수는 판만 셈 (칸막이들은 빼고)
         const list = cardsRef.current, before = list.slice(0, i).filter((x) => !x.divider).length;
-        setFront({ i: before, n: list.filter((x) => !x.divider).length, letter: c.letter || null, divider: !!c.divider, title: c.title, artist: c.artist, color: c.color, image: c.image || null, slug: c.slug, isNew: !!c.isNew });
+        setFront({ i: before, n: list.filter((x) => !x.divider).length, letter: c.letter || null, divider: !!c.divider, title: c.title, artist: c.artist, color: c.color, slug: c.slug, isNew: !!c.isNew });
       },
       onOpen: (i, rect) => openRef.current?.(i, rect),
       onPeel: () => { if (SFX) sfx?.current?.play("flip"); },   // 스티커가 떼어지는 소리
       onToggle: () => listenRef.current?.(),      // Listening: 턴테이블을 누름
+      onReady: (v) => setStageReady(v),           // Listening: 무대가 다 나와 가만히 있음
       onSettled: (m) => {
         if (m === "grid") { setShown(false); lockPage(false); }
       },
@@ -417,40 +419,64 @@ export default function CrateView({ gridRef, view, onViewChange, title, total = 
   //   곧이어 새 판을 틀기 시작해도 다시 보지 않았음 → 그릴 때마다 계산해 값이 바뀌면 엔진에 알림)
   const spinning = spin && !!front && playingRef.current?.slug === front.slug;
   useEffect(() => { engineRef.current?.setPlaying(spinning); }, [spinning]);
-  // Listening 배경 (ListenFluid): 무대에 판이 있는 동안 화면이 앨범 상세와 같은 배경(커버 색 + 흐르는 그라디언트)으로 서서히 바뀜.
-  //  Crate · Grid 로 가면 종이색으로 돌아감. 한 번 Listen 에 들어간 뒤에만 만듦 (Grid · Crate 만 쓰는 동안은 WebGL 을 하나 더 띄우지 않게)
+  // Listening 배경 (ListenFluid): 무대에 판이 있는 동안 화면 전체가 그 앨범 색의 흐르는 배경으로 서서히 바뀜. Crate · Grid 로 가면 종이색으로 돌아감
+  //  한 번 Listen 에 들어간 뒤에만 만듦 (Grid · Crate 만 쓰는 동안은 WebGL 을 하나 더 띄우지 않게)
   //  색 규칙은 상세와 같음 (album-theme): 바탕 = 커버 색, 글자 = 그 위에서 읽히는 크림 / 브라운
-  const tinted = shown && view === "listen" && mode3d === "listen" && !!front && !front.divider;
+  //  순서 — 들어올 때: 장면이 자리 잡은 뒤(1.2초) 배경이 1.6초에 걸쳐 나타남, 그 가운데쯤 글자색이 넘어감
+  //         나갈 때: 0.6초 안에 다 빠짐 (판이 재킷으로 들어가는 동안 — 그 뒤에 장면이 바뀌기 시작함)
+  const want = shown && view === "listen" && mode3d === "listen" && !!front && !front.divider;
+  const [tinted, setTinted] = useState(false);
+  useEffect(() => {
+    if (!want) { setTinted(false); return; }
+    const t = setTimeout(() => setTinted(true), 1200);
+    return () => clearTimeout(t);
+  }, [want]);
   const [fluid, setFluid] = useState(false);
   useEffect(() => { if (tinted) setFluid(true); }, [tinted]);
   const themeRef = useRef(null);   // 마지막으로 보인 앨범의 색 (사라지는 동안에도 그 색으로)
   if (front && !front.divider) themeRef.current = getAlbumTheme(front.color);
   const theme = themeRef.current;
-  // 글자 · 버튼 · 선반 받침의 색은 배경이 절반쯤 바뀌었을 때 넘어감 (배경 전환 1.6초의 가운데)
+  // 글자 · 버튼 · 선반 받침 · 헤더 글자의 색
   const [themed, setThemed] = useState(false);
   useEffect(() => {
-    const t = setTimeout(() => setThemed(tinted), 700);
+    const t = setTimeout(() => setThemed(tinted), tinted ? 700 : 300);
     return () => clearTimeout(t);
   }, [tinted]);
-  // 헤더도 같은 색으로 (상세와 같은 방식: 페이지 층의 --ct-header-bg / fg). 바탕과 같은 시간에 걸쳐 바뀜 (globals.css [data-listen-tint])
+  // 헤더: 배경이 앨범 색인 동안은 투명 — 본문과 한 장의 배경 위에 떠 있음 (2026-11-30: 헤더 색을 따로 바꿨더니 본문과 어긋나 보였음).
+  //  켤 때는 바로 (그 아래는 아직 같은 종이), 끌 때는 배경이 다 빠진 뒤에 종이색으로 돌아옴
+  //  헤더 요소에만 넣음 — 페이지 층(.ct-page)의 변수를 바꾸면 그 아래 그리드 전체의 스타일을 다시 계산함
+  const [clearHead, setClearHead] = useState(false);
   useEffect(() => {
-    const layer = hostRef.current?.closest(".ct-page");
-    if (!layer || !fluid) return;
-    layer.dataset.listenTint = "";
-    return () => { delete layer.dataset.listenTint; };
-  }, [fluid]);
+    if (tinted) { setClearHead(true); return; }
+    const t = setTimeout(() => setClearHead(false), 620);
+    return () => clearTimeout(t);
+  }, [tinted]);
+  const navbar = () => hostRef.current?.closest(".ct-page")?.querySelector(":scope > .ct-navbar");
   useEffect(() => {
-    const layer = hostRef.current?.closest(".ct-page");
-    if (!layer || !tinted || !theme) return;
-    layer.style.setProperty("--ct-header-bg", theme.background);
-    layer.style.setProperty("--ct-header-fg", theme.foreground);
-    return () => { layer.style.removeProperty("--ct-header-bg"); layer.style.removeProperty("--ct-header-fg"); };
-  }, [tinted, theme?.background, theme?.foreground]);
+    const bar = navbar();
+    if (!bar || !clearHead) return;
+    bar.dataset.listenTint = "";
+    return () => { delete bar.dataset.listenTint; };
+  }, [clearHead]);
+  const headTheme = themed && tinted ? theme : null;
+  useEffect(() => {
+    const bar = navbar();
+    if (!bar || !headTheme) return;
+    const vars = { "--ct-header-fg": headTheme.foreground, "--ct-header-bg": headTheme.background, "--ct-drop-bg": headTheme.background };
+    for (const [k, v] of Object.entries(vars)) bar.style.setProperty(k, v);
+    return () => { for (const k of Object.keys(vars)) bar.style.removeProperty(k); };
+  }, [headTheme?.background, headTheme?.foreground]);
   // Listening: Now spinning 카드는 선반 오른쪽 끝에 놓임 → 그만큼 선반을 비움
   useEffect(() => { engineRef.current?.setCardSpace(music.active); }, [music.active]);
-  // Listening 에서 책등을 눌러 올린 판: 상세(재생목록)가 도착하면 바로 틂
+  // Listening 에서 책등을 눌러 올린 판: 판이 다 올라와 무대가 가만히 있을 때(stageReady) 틂
+  //  (2026-11-30 고침: 예전엔 상세가 도착하자마자 틀었는데, YouTube 플레이어가 새로 뜨는 순간 화면이 0.45초쯤 멈춤 —
+  //   그게 재킷이 올라오는 움직임 한가운데였음. 이제 움직임이 끝난 뒤에 뜸 → 바늘이 내려가는 때와도 맞음)
+  //  그동안 먼저 틀던 판의 소리는 바로 멈춤 (판은 이미 재킷에 들어갔음)
   useEffect(() => {
-    if (mode3d !== "listen" || !front || autoRef.current !== front.slug || info === undefined) return;
+    if (mode3d !== "listen" || !front || autoRef.current !== front.slug) return;
+    const old = playingRef.current;
+    if (old && old.slug !== front.slug && musicRef.current) musicRef.current.set(old, false);
+    if (info === undefined || !stageReady) return;
     autoRef.current = null;
     if (!info?.youtube_playlist_id || !musicHostRef.current) return;
     wantRef.current = true;
@@ -459,7 +485,7 @@ export default function CrateView({ gridRef, view, onViewChange, title, total = 
     musicRef.current.set(playingRef.current, true);
     setNowSpinning({ slug: front.slug, title: front.title, artist: front.artist });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode3d, front?.slug, info]);
+  }, [mode3d, front?.slug, info, stageReady]);
   const togglePlay = () => {
     const m = musicRef.current, a = playingRef.current;
     if (!m || !a) return;
@@ -487,12 +513,11 @@ export default function CrateView({ gridRef, view, onViewChange, title, total = 
         <div aria-hidden="true" className="absolute inset-0 -z-10" style={{ opacity: "calc(1 - var(--crate-m))" }}>
           <div className="absolute inset-0 bg-(--bg)" />
           <div className="absolute inset-0 bg-(--paper-surface,var(--bg)) bg-(image:--paper-texture-image) bg-repeat bg-blend-soft-light opacity-(--paper-texture-opacity) [background-size:var(--paper-texture-size)_var(--paper-texture-size)]" />
-          {/* Listening: 앨범 상세와 같은 배경 — 커버 색 단색 위에 흐르는 그라디언트, 그 위에 종이 결. 종이 위로 서서히 나타나고 사라짐.
-              그라디언트의 맨 위는 상세처럼 서서히 사라져 헤더(같은 단색)와 이음새 없이 이어짐 */}
+          {/* Listening: 앨범 색의 흐르는 배경(화면 전체 — 헤더 아래까지 한 장) + 그 위의 종이 결. 종이 위로 서서히 나타나고 사라짐.
+              바탕색은 WebGL 을 못 쓸 때 보이는 단색 */}
           {fluid && theme && (
-            <div className={`absolute inset-0 isolate transition-[opacity,background-color] duration-[1600ms] ease-in-out motion-reduce:transition-none ${tinted ? "opacity-100" : "opacity-0"}`} style={{ backgroundColor: theme.background }}>
-              <ListenFluid on={tinted} color={theme.background} ink={theme.foreground} image={front?.image}
-                className="absolute inset-0 h-full w-full [mask-image:linear-gradient(to_bottom,transparent_0,transparent_90px,#000_300px)]" />
+            <div className={`absolute inset-0 isolate transition-opacity ease-in-out motion-reduce:transition-none ${tinted ? "opacity-100 duration-[1600ms]" : "opacity-0 duration-[600ms]"}`} style={{ backgroundColor: theme.background }}>
+              <ListenFluid on={tinted} color={theme.background} ink={theme.foreground} className="absolute inset-0 h-full w-full" />
               <span className="absolute inset-0 bg-(image:--paper-texture-image) bg-[length:var(--paper-texture-size)_var(--paper-texture-size)] bg-repeat opacity-(--paper-texture-opacity) mix-blend-soft-light" />
             </div>
           )}

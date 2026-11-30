@@ -1,18 +1,44 @@
 "use client";
 
-/* Listen 보기의 배경: 앨범 상세의 흐르는 그라디언트(AlbumGrainient)와 같은 그림 — 같은 셰이더 · 같은 조정값 · 같은 3톤(grainientColors)
-   다른 점은 하나: 상세는 앨범 하나만 그리지만 여기는 판을 바꿀 때마다 색이 바뀜 → 무늬는 그대로 흐르고 색만 부드럽게 넘어감
+/* Listen 보기의 배경: 앨범 상세의 흐르는 그라디언트(AlbumGrainient)와 같은 셰이더 · 같은 움직임. 화면 전체(헤더 아래까지)를 한 장으로 덮음
+   상세와 다른 점:
+   - 색은 커버 색 하나에서 만든 세 층 — 원색 · 원색보다 진한 색 · 원색보다 연한 색 (색상은 돌리지 않고, 커버 그림의 강조색도 섞지 않음)
+   - 세 번째 층(연한 색)이 상세보다 넓게 나타나 세 층이 고루 보임
+   - 판을 바꿀 때마다 색이 바뀜 → 무늬는 그대로 흐르고 색만 부드럽게 넘어감
    나타나고 사라지는 것은 바깥(CrateView)의 opacity 가 맡음
-   (2026-11-30 사용자 요청. 처음엔 종이색을 한 색으로 남겨 종이 사이로 앨범 색이 흐르게 했는데 — "배경색이 남아 있는 게 별로" → 상세 배경 그대로) */
+   (2026-11-30 사용자 요청. 종이색을 한 색으로 남기는 방식 → "배경색이 남아 있는 게 별로" → 상세 배경 → "원색 · 연한색 · 진한색 3층으로") */
 import { useEffect, useRef } from "react";
-import { VERT, FRAG, LOOK, grainientColors, sampleAccent } from "@/components/album/AlbumGrainient";
+import { contrastRatio } from "@/lib/album-theme";
+import { VERT, FRAG, LOOK, hexToHsl, hslToRgb, toHex } from "@/components/album/AlbumGrainient";
 
-const EASE = 0.8;   // 판을 바꿀 때 색이 넘어가는 시간 상수(초)
+// 조정값 (나머지 — 속도 · 소용돌이 · 무늬 크기 · 그레인 — 는 앨범 상세의 LOOK 그대로)
+export const LISTEN = {
+  step: 0.13,           // 진한 색 · 연한 색이 원색에서 벌어지는 밝기 차 (HSL L)
+  third: [-0.04, 0.24], // 연한 색이 나타나는 구간 (낮출수록 넓게 · 상세는 0.02 … 0.5)
+  thirdMix: 0.9,        // 연한 색이 덮는 최대 세기 (상세 0.75)
+  ease: 0.8,            // 판을 바꿀 때 색이 넘어가는 시간 상수(초)
+  resolution: 0.45,     // 렌더 해상도 배율 (상세 0.6 — 3D 장면과 같이 돌아서 조금 낮춤)
+};
 
-/** on: 켜짐 (Listen 무대에 판이 있음) · color: 앨범 바탕색 · ink: 그 위의 글자색 (album-theme) · image: 커버 그림 (강조색을 뽑음) */
-export default function ListenFluid({ on, color, ink, image, className = "" }) {
+// 커버 색 → [원색, 진한 색, 연한 색]. 글자색(ink)과의 대비가 4.5:1 아래로 떨어지면 그 층만 원색 쪽으로 당김
+export function listenTones(hex, ink) {
+  const [h, s, l] = hexToHsl(hex), st = LISTEN.step;
+  const tone = (d) => hslToRgb(h, s, l + d);
+  const safe = (d) => {
+    for (let k = 1; k > 0.05; k -= 0.1) { const c = tone(d * k); if (!ink || contrastRatio(toHex(c), ink) >= 4.5) return c; }
+    return tone(0);
+  };
+  // 아주 어두운 커버는 더 진해질 여지가, 아주 밝은 커버는 더 연해질 여지가 없음 → 두 층을 같은 쪽으로 (조금 · 많이)
+  let down = -st, up = st;
+  if (l - st < 0.05) { down = st * 0.5; up = st * 1.3; }
+  else if (l + st > 0.95) { up = -st * 0.5; down = -st * 1.3; }
+  return [tone(0), safe(down), safe(up)];
+}
+
+/** on: 켜짐 (Listen 무대에 판이 있음) · color: 앨범 바탕색 · ink: 그 위의 글자색 (album-theme) */
+export default function ListenFluid({ on, color, ink, className = "" }) {
   const canvasRef = useRef(null);
-  const state = useRef({ on: false, color: null, ink: null, accent: null, retone: () => {}, wake: () => {} });
+  const state = useRef({ on: false, color: null, ink: null, retone: () => {}, wake: () => {} });
 
   useEffect(() => {
     const canvas = canvasRef.current, st = state.current;
@@ -38,14 +64,15 @@ export default function ListenFluid({ on, color, ink, image, className = "" }) {
     gl.uniform1f(u("uScale"), LOOK.scale);
     gl.uniform1f(u("uWave"), LOOK.wave);
     gl.uniform1f(u("uGrain"), LOOK.grain);
-    gl.uniform1f(u("uAccentMix"), LOOK.accentMix);
+    gl.uniform1f(u("uAccentMix"), LISTEN.thirdMix);
+    gl.uniform2f(u("uThird"), LISTEN.third[0], LISTEN.third[1]);
 
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let target = null, cur = null, wasOn = false, offAt = 0;
     let time = Math.random() * 600, raf = 0, last = 0;
 
     const retone = () => {
-      if (st.color) target = grainientColors(st.color, st.ink, st.accent);
+      if (st.color) target = listenTones(st.color, st.ink);
       if (!target) return;
       // 처음 · 꺼져 있다 켜질 때는 바로 그 색 (나타나는 것은 바깥의 opacity 가 맡음)
       if (!cur || reduced || (st.on && !wasOn)) cur = target.map((c) => [...c]);
@@ -62,7 +89,7 @@ export default function ListenFluid({ on, color, ink, image, className = "" }) {
     function loop(now) {
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
-      const k = 1 - Math.exp(-dt / EASE);
+      const k = 1 - Math.exp(-dt / LISTEN.ease);
       for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) cur[i][j] += (target[i][j] - cur[i][j]) * k;
       time += dt * LOOK.speed * 10;
       draw();
@@ -77,7 +104,7 @@ export default function ListenFluid({ on, color, ink, image, className = "" }) {
     st.retone = retone; st.wake = wake;
 
     const resize = () => {
-      const scale = Math.min(window.devicePixelRatio || 1, 2) * LOOK.resolution;
+      const scale = Math.min(window.devicePixelRatio || 1, 2) * LISTEN.resolution;
       canvas.width = Math.max(1, Math.round(canvas.clientWidth * scale));
       canvas.height = Math.max(1, Math.round(canvas.clientHeight * scale));
       gl.viewport(0, 0, canvas.width, canvas.height);
@@ -106,19 +133,6 @@ export default function ListenFluid({ on, color, ink, image, className = "" }) {
     st.on = !!on; st.color = color || null; st.ink = ink || null;
     st.retone(); st.wake();
   }, [on, color, ink]);
-
-  // 커버 그림의 강조색: 도착하면 밝은 톤이 그쪽으로 넘어감 (상세와 같은 규칙)
-  useEffect(() => {
-    const st = state.current;
-    st.accent = null;
-    let alive = true;
-    sampleAccent(image).then((accent) => {
-      if (!alive || !accent) return;
-      st.accent = accent;
-      st.retone(); st.wake();
-    });
-    return () => { alive = false; };
-  }, [image]);
 
   return <canvas ref={canvasRef} aria-hidden="true" className={`pointer-events-none block ${className}`} />;
 }

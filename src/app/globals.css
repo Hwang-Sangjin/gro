@@ -517,9 +517,11 @@ html[data-crate-transition="true"] .ct-handle{opacity:0;pointer-events:none}
 
 /* Digging: 헤더는 본문 종이색과 같게 */
 .ct-page[data-crate-path="/digging"] { --ct-header-bg: var(--cream); }
-/* Listen 보기: 헤더가 본문 배경(종이색 ↔ 앨범 색)과 같은 시간에 걸쳐 같이 바뀜 (CrateView 가 --ct-header-bg / fg 를 넣고 뺌) */
-.ct-page[data-listen-tint] > .ct-navbar { transition: background-color 1.6s ease-in-out, color .5s linear .55s; }
-.ct-page[data-listen-tint] > .ct-navbar::before { transition: opacity .3s ease, background-color 1.6s ease-in-out; }
+/* Listen 보기: 배경이 앨범 색인 동안 헤더는 투명 — 본문과 한 장의 배경 위에 떠 있음 (따로 색을 바꾸면 본문과 어긋남).
+   CrateView 가 헤더에 data-listen-tint 를 붙이고, 글자색(--ct-header-fg) · 펼친 메뉴 색(--ct-drop-bg)을 넣음 */
+.ct-page > .ct-navbar[data-listen-tint] { background-color: transparent; transition: color .4s linear; }
+.ct-page > .ct-navbar[data-listen-tint]::before { display: none; }
+.ct-page > .ct-navbar[data-listen-tint][data-drop="true"] { background-color: var(--ct-drop-bg, var(--ct-header-bg)); }
 
 /* 공통 Footer: 페이지 여백을 뚫고 화면 끝까지 (스크롤 컨테이너가 가로 넘침을 숨김), 아래 여백은 Footer 가 대신 */
 .page > .page-content:has(> .site-footer) { padding-bottom: 0; }
