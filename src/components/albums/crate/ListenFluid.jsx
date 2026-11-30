@@ -169,6 +169,7 @@ export default function ListenFluid({ on, color, ink, className = "" }) {
     retone();
     resize();
     wake();
+    canvas.dataset.ready = "true";   // 처음 그린 뒤 (앨범 상세는 이때부터 서서히 나타나게 함)
 
     return () => {
       cancelAnimationFrame(raf);
@@ -177,6 +178,7 @@ export default function ListenFluid({ on, color, ink, className = "" }) {
       window.removeEventListener("pointermove", onMove);
       flow?.dispose();
       st.retone = () => {}; st.wake = () => {};
+      delete canvas.dataset.ready;
       gl.deleteBuffer(buf); gl.deleteProgram(prog);
       // loseContext()는 쓰지 않음 (AlbumGrainient 와 같은 이유: StrictMode 재마운트가 죽은 컨텍스트를 받음)
     };

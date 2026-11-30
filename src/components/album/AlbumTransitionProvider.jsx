@@ -6,6 +6,7 @@ import { useCrate } from '../crate/CrateProvider';
 import { normalizedPath, isAlbumCoverTransition } from '../crate/routes';
 import { createSleeveFaces } from './sleeveDepth';
 import { rememberAlbumOrigin } from '@/lib/albumOrigin';
+import { roomColor } from '@/components/albums/crate/listenPalette';
 
 const Context = createContext(null);
 export const useAlbumTransition = () => useContext(Context);
@@ -43,7 +44,7 @@ export default function AlbumTransitionProvider({ children }) {
     overlay.setAttribute('aria-hidden', 'true');
     const background = document.createElement('div');
     background.className = 'album-flight-bg';
-    background.style.backgroundColor = color || '#bbcbda';
+    background.style.backgroundColor = roomColor(color || '#bbcbda');   // 상세 페이지의 바탕색과 같은 색 규칙 (커버 색 그대로가 아님)
     const cover = document.createElement('div');
     cover.className = 'album-flight-cover';
     cover.style.backgroundColor = color || '#bbcbda';

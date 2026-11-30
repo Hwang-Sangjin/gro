@@ -7,14 +7,17 @@ import YouTubeAlbumPlayer from "./YouTubeAlbumPlayer";
 import ShelfButtons from "./ShelfButtons";
 import AlbumBackLink from "@/components/albums/AlbumBackLink";
 import { getAlbumTheme, getFooterPalette } from "@/lib/album-theme";
+import { isNeutral, roomColor } from "@/components/albums/crate/listenPalette";
+import { sampleAccent } from "./AlbumGrainient";
 import PageShell from "@/components/layout/PageShell";
 import SiteFooter from "@/components/layout/SiteFooter";
 import dynamic from "next/dynamic";
 import { setNowSpinning } from "@/lib/nowSpinning";
 
-const AlbumVinyl = dynamic(() => import("./AlbumVinyl"), { ssr: false });
+// 판 · 배경은 Listen 보기와 같은 것 (2026-11-30 사용자 요청. 그 전: 잉크 드로잉 판 AlbumVinyl · 흐르는 그라디언트 AlbumGrainient)
+const AlbumRecord = dynamic(() => import("./AlbumRecord"), { ssr: false });
 const DISC_SWAP_MS = 650; // LP 교체: 판이 슬리브로 들어가는 시간
-const AlbumGrainient = dynamic(() => import("./AlbumGrainient"), { ssr: false });
+const ListenFluid = dynamic(() => import("@/components/albums/crate/ListenFluid"), { ssr: false });
 
 // ── 등장 애니메이션 (커버 이동 전환이 끝난 뒤 show) ──
 const EASE = "ease-[cubic-bezier(.22,1,.36,1)]";
@@ -78,7 +81,7 @@ export default function AlbumDetailView({ album }) {
     art.current?.style.setProperty("--cover-rx", `${-y * 7}deg`);
     art.current?.style.setProperty("--cover-ry", `${x * 7}deg`);
   };
-  // light: 커서가 판 위 → 그 자리에 커서 조명 (AlbumVinyl)
+  // light: 커서가 판 위 (예전 잉크 판의 커서 조명용 — 지금 판은 쓰지 않음)
   const setDisc = (x, y, light = false) => {
     if (lean.current.x === x && lean.current.y === y && lean.current.light === light) return;
     lean.current.x = x; lean.current.y = y; lean.current.light = light;
@@ -122,7 +125,17 @@ export default function AlbumDetailView({ album }) {
     const swap = setTimeout(() => setShownDisc({ disc: activeDisc, face: activeFace, snap: true }), DISC_SWAP_MS);
     return () => clearTimeout(swap);
   }, [activeDisc, activeFace, shownDisc.disc, shownDisc.face]);
-  const theme = getAlbumTheme(album.coverColor);
+  // 바탕색: Listen 보기와 같은 색 규칙 (listenPalette.roomColor — 밝기 · 채도 한계, 브랜드 톤, 무채색 커버는 커버 그림의 강조색에서 색상을 빌림)
+  const [accent, setAccent] = useState(null);
+  useEffect(() => {
+    setAccent(null);
+    if (!isNeutral(album.coverColor)) return;
+    let alive = true;
+    sampleAccent(album.thumbUrl || album.coverUrl).then((a) => { if (alive && a) setAccent(a); });
+    return () => { alive = false; };
+  }, [album.coverColor, album.thumbUrl, album.coverUrl]);
+  const room = roomColor(album.coverColor, accent);
+  const theme = getAlbumTheme(room);
   const color = theme.background;
   const ink = theme.foreground;
   const sleeve = sleeveColors(album.coverColor);
@@ -143,11 +156,11 @@ export default function AlbumDetailView({ album }) {
         backgroundColor: color, color: ink, "--album-muted": theme.muted,
         backgroundImage: `radial-gradient(ellipse min(62vw, 900px) 480px at 50% 470px, color-mix(in oklab, ${color} 84%, #fff) 0%, color-mix(in oklab, ${color} 94%, #fff) 38%, transparent 72%), linear-gradient(to bottom, ${color} 0, ${color} 360px, color-mix(in oklab, ${color} 84%, #000) 100%)`,
       }}>
-        {/* 움직이는 그레인 그라디언트 (커버 색 3톤). 커버 이동 전환이 끝난 뒤 켜짐.
+        {/* 흐르는 배경: Listen 보기와 같은 것 (바탕색의 세 층 + 마우스를 따라 소용돌이치는 자국). 커버 이동 전환이 끝난 뒤 켜짐.
             화면 크기 캔버스가 페이지 안에서 sticky로 따라다니고, 헤더 아래에서 서서히 나타남 */}
         {discReady && (
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-20">
-            <AlbumGrainient color={color} ink={ink} image={album.thumbUrl || album.coverUrl} className="sticky top-0 h-svh w-full [mask-image:linear-gradient(to_bottom,transparent_0,transparent_90px,#000_300px)]" />
+            <ListenFluid on color={color} ink={ink} className="sticky top-0 h-svh w-full opacity-0 transition-opacity duration-1000 data-[ready=true]:opacity-100 [mask-image:linear-gradient(to_bottom,transparent_0,transparent_90px,#000_300px)]" />
           </div>
         )}
         {/* 종이 질감 (Home·Digging·헤더와 같은 이미지·세기) */}
@@ -175,9 +188,9 @@ export default function AlbumDetailView({ album }) {
               // LP 교체 때 들어가는 동작은 짧게, 나오는 동작은 원래 속도(1.15s)로
               transitionDuration: swapping ? `${DISC_SWAP_MS}ms` : undefined,
             }}>
-          {/* Home과 같은 잉크 3D 판. 재생하면 앨범 RPM으로 돎 */}
+          {/* Listen 보기와 같은 판 (실제 같은 vinyl · 커버 색 라벨). 재생하면 앨범 RPM으로 돎 */}
           <div className="absolute inset-0" data-playing={playing}>
-            <AlbumVinyl ink={ink} label={album.coverColor || color}
+            <AlbumRecord title={album.title} artist={album.artistNames} color={album.coverColor || color}
               rpm={[33, 45, 78].includes(album.rpm) ? album.rpm : 33.333} playing={playing}
               face={shownDisc.face} snap={shownDisc.snap} lean={lean} />
           </div>
@@ -252,7 +265,7 @@ export default function AlbumDetailView({ album }) {
         </div>
         {/* 공통 Footer: 앨범 배경 안에 두어 색이 끊기지 않게. 밝은 배경이면 브라운 슬리브, 어두우면 크림 */}
         <div aria-hidden="true" className="h-[clamp(5rem,10vw,9rem)]" />
-        <SiteFooter palette={getFooterPalette(album.coverColor)} />
+        <SiteFooter palette={getFooterPalette(room)} />
       </div>
     </PageShell>
   );
