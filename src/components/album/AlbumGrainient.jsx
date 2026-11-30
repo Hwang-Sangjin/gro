@@ -38,6 +38,7 @@ uniform float uTime;
 uniform vec3 uC1, uC2, uC3;
 uniform float uWarp, uScale, uWave, uGrain, uAccentMix;
 uniform vec2 uThird;   // 3번 색이 나타나는 구간 (앨범 상세 0.02 … 0.5 · Listen 은 더 넓게)
+uniform vec4 uSpot;    // 무대 조명 (Listen): xy = 가운데(캔버스 px) · z = 반지름(짧은 변의 배) · w = 세기 (0 = 없음, 앨범 상세)
 out vec4 outColor;
 
 vec2 hash2(vec2 p) {
@@ -67,8 +68,12 @@ void main() {
   vec2 q = vec2(fbm(p + vec2(0.0, t * 0.7)), fbm(p + vec2(5.2, 1.3) - t * 0.6));
   vec2 r = vec2(fbm(p + uWarp * q + vec2(1.7, 9.2) + t * 0.35), fbm(p + uWarp * q + vec2(8.3, 2.8) - t * 0.3));
   float f = fbm(p + uWarp * r);
-  float a = smoothstep(-0.32, 0.38, f);
-  float b = smoothstep(uThird.x, uThird.y, r.x + 0.35 * q.y);
+  // 무대 조명: 가운데(재킷 · 판 뒤)에는 3번 색(연한 색)이 모이고, 멀어질수록 2번 색(진한 색)이 많아짐. 가장자리는 무늬를 따라 일렁임
+  vec2 sp = (gl_FragCoord.xy - uSpot.xy) / min(uRes.x, uRes.y);
+  float spot = 1.0 - smoothstep(uSpot.z * 0.3, uSpot.z, length(sp * vec2(0.78, 1.0)) + 0.22 * q.x);
+  float lift = uSpot.w * (spot - 0.45);
+  float a = smoothstep(-0.32, 0.38, f + 0.45 * lift);
+  float b = smoothstep(uThird.x, uThird.y, r.x + 0.35 * q.y + 0.42 * lift);
   vec3 col = mix(uC2, uC1, a);
   col = mix(col, uC3, b * uAccentMix);
   col += uGrain * grain(gl_FragCoord.xy);
@@ -188,6 +193,7 @@ export default function AlbumGrainient({ color, ink, image, className = "" }) {
     gl.uniform1f(u("uGrain"), LOOK.grain);
     gl.uniform1f(u("uAccentMix"), LOOK.accentMix);
     gl.uniform2f(u("uThird"), 0.02, 0.5);
+    gl.uniform4f(u("uSpot"), 0, 0, 1, 0);
 
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const start = performance.now() - Math.random() * 60000; // 앨범마다 다른 무늬에서 시작

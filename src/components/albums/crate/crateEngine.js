@@ -576,6 +576,10 @@ export function createCrateEngine({ host, onFront, onOpen, onSettled, onPeel, on
       host.style.setProperty('--listen-board', `${boardPx}px`);
       host.style.setProperty('--listen-shelf', `${(shelfPx * 1.2 + boardPx).toFixed(0)}px`);
       host.style.setProperty('--listen-stage-bottom', `${bottom.toFixed(0)}px`);
+      // 무대(재킷 + 판 + 톤암 한 덩어리)의 가운데 · 재킷 폭 — 배경의 무대 조명(ListenFluid)이 이 자리를 비춤
+      host.style.setProperty('--listen-stage-x', `${(gx + jPx * 0.925).toFixed(0)}`);
+      host.style.setProperty('--listen-stage-y', `${((top + bottom) / 2).toFixed(0)}`);
+      host.style.setProperty('--listen-stage-w', `${jPx.toFixed(0)}`);
       // 판에서 재킷 밖으로 나와 보이는 쪽의 가운데 ("Click to play" 안내가 놓일 자리)
       host.style.setProperty('--disc-x', `${(gx + jPx * 1.04 + jPx * 0.94 * 0.22).toFixed(0)}px`);
       host.style.setProperty('--disc-y', `${((top + bottom) / 2).toFixed(0)}px`);

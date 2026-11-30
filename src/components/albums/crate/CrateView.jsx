@@ -14,6 +14,8 @@ import useAuthUser from "@/lib/useAuthUser";
 import { fetchMyKinds, setAlbumKind } from "@/lib/userAlbums";
 import { setNowSpinning } from "@/lib/nowSpinning";
 import { getAlbumTheme } from "@/lib/album-theme";
+import { sampleAccent } from "@/components/album/AlbumGrainient";
+import { isNeutral, roomColor } from "./listenPalette";
 import { createRoomMusic } from "@/components/roomtest/roomMusic";
 import CratePanel from "./CratePanel";
 import SoundToggle from "@/components/albums/SoundToggle";
@@ -233,7 +235,7 @@ export default function CrateView({ gridRef, view, onViewChange, title, total = 
         if (picked) autoRef.current = c.slug;   // Listening 에서 책등을 눌러 올린 판은 바로 틂
         // 번호 · 전체 수는 판만 셈 (칸막이들은 빼고)
         const list = cardsRef.current, before = list.slice(0, i).filter((x) => !x.divider).length;
-        setFront({ i: before, n: list.filter((x) => !x.divider).length, letter: c.letter || null, divider: !!c.divider, title: c.title, artist: c.artist, color: c.color, slug: c.slug, isNew: !!c.isNew });
+        setFront({ i: before, n: list.filter((x) => !x.divider).length, letter: c.letter || null, divider: !!c.divider, title: c.title, artist: c.artist, color: c.color, image: c.image || null, slug: c.slug, isNew: !!c.isNew });
       },
       onOpen: (i, rect) => openRef.current?.(i, rect),
       onPeel: () => { if (SFX) sfx?.current?.play("flip"); },   // 스티커가 떼어지는 소리
@@ -433,8 +435,19 @@ export default function CrateView({ gridRef, view, onViewChange, title, total = 
   }, [want]);
   const [fluid, setFluid] = useState(false);
   useEffect(() => { if (tinted) setFluid(true); }, [tinted]);
+  // 바탕색 = 커버 대표색을 색 규칙(listenPalette.roomColor)에 통과시킨 색. 무채색 커버(검정 · 흰색 · 회색)는 커버 그림의 강조색에서 색상을 빌림
+  //  → 그런 판만 커버 그림을 한 번 읽어 둠 (24px 로 줄여 읽음. 도착하면 바탕색이 그쪽으로 부드럽게 넘어감)
+  const accents = useRef(new Map());   // slug → [r,g,b] | null(읽는 중 · 강조색 없음)
+  const [, bumpAccent] = useState(0);
+  useEffect(() => {
+    if (!want || !front?.image || !isNeutral(front.color) || accents.current.has(front.slug)) return;
+    const slug = front.slug;
+    accents.current.set(slug, null);
+    sampleAccent(front.image).then((accent) => { if (accent) { accents.current.set(slug, accent); bumpAccent((n) => n + 1); } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [want, front?.slug]);
   const themeRef = useRef(null);   // 마지막으로 보인 앨범의 색 (사라지는 동안에도 그 색으로)
-  if (front && !front.divider) themeRef.current = getAlbumTheme(front.color);
+  if (front && !front.divider) themeRef.current = getAlbumTheme(roomColor(front.color, accents.current.get(front.slug)));
   const theme = themeRef.current;
   // 글자 · 버튼 · 선반 받침 · 헤더 글자의 색
   const [themed, setThemed] = useState(false);
