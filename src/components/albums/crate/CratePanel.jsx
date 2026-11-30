@@ -42,13 +42,15 @@ function facts(info) {
  * info: 맨 앞 판의 상세 (없으면 아직 받는 중) · kind: 내 선반에서의 자리 ("owned" | "wishlist" | null)
  * listening: 이 판을 지금 틀고 있음 · onOpen · onListen · onShelf(kind) · sound: 소리 켜기 버튼 (어디의 상자인지 옆)
  */
-export default function CratePanel({ label, toggle, sound = null, front, total, info, kind, listening, onOpen, onListen, onShelf, mode = "crate", marks = [], onJump, spinning = false, cardUp = false }) {
+export default function CratePanel({ label, toggle, sound = null, front, total, info, kind, listening, onOpen, onListen, onShelf, mode = "crate", marks = [], onJump, spinning = false, cardUp = false, theme = null }) {
   const L = mode === "listen";   // Listening: 아래에 책등 선반이 있어 패널을 짧게 · 좁은 화면에서도 듣기 버튼
   const n = front ? Math.max(front.n, total ?? 0) : 0;
   const rows = front && !front.divider ? facts(info) : [];
   // 제목 색: 커버 색을 잉크에 섞음. 35%만 — 흰 커버여도 종이 위에서 대비 3:1 이 나오게 (예전 55% 는 밝은 커버에서 2:1)
-  //  Listening 은 바탕이 그 앨범 색으로 물듦(ListenFluid) → 제목까지 같은 색이면 밝은 커버에서 대비가 2:1 로 떨어짐. 제목은 잉크 그대로
+  //  Listening 은 바탕이 그 앨범 색(ListenFluid) → 제목까지 같은 색이면 안 읽힘. 제목은 글자색 그대로
   const tint = { color: L ? "var(--ink)" : `color-mix(in oklab, ${front?.color || "var(--ink)"} 35%, var(--ink))` };
+  // theme (Listening 에서 배경이 앨범 색일 때): 이 층의 글자 · 버튼 · 칩 · 선반 받침이 그 색을 따름 — 글자 = foreground, 바탕 = background
+  const vars = theme ? { "--ink": theme.foreground, "--cream": theme.background, "--bg": theme.background } : null;
   const canListen = !!info?.youtube_playlist_id;
   const at = front && !front.divider && n > 0 ? (front.i + 0.5) / n : 0;
 
@@ -77,7 +79,7 @@ export default function CratePanel({ label, toggle, sound = null, front, total, 
   );
 
   return (
-    <div className="pointer-events-none absolute inset-0 text-(--ink)" style={{ opacity: "max(0, 1 - var(--crate-m) * 5)" }}>
+    <div className="pointer-events-none absolute inset-0 text-(--ink)" style={{ opacity: "max(0, 1 - var(--crate-m) * 5)", ...vars }}>
       {/* 위: 어디의 상자인지 (예전의 큰 "DIGGING" 제목 대신 — 그리드와 글꼴이 달랐고 상자 탭과 겹쳤음) · 보기 전환 */}
       <div className="absolute left-[var(--crate-gut)] top-[calc(var(--ct-header-h,106px)+0.6rem)] flex min-h-9 items-center gap-5 max-[819px]:gap-3">
         <p className={`${KICKER} opacity-70`}>{label}<span className="max-[819px]:hidden"> · {L ? "Listening" : "Crate"}</span></p>

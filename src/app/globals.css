@@ -517,6 +517,9 @@ html[data-crate-transition="true"] .ct-handle{opacity:0;pointer-events:none}
 
 /* Digging: 헤더는 본문 종이색과 같게 */
 .ct-page[data-crate-path="/digging"] { --ct-header-bg: var(--cream); }
+/* Listen 보기: 헤더가 본문 배경(종이색 ↔ 앨범 색)과 같은 시간에 걸쳐 같이 바뀜 (CrateView 가 --ct-header-bg / fg 를 넣고 뺌) */
+.ct-page[data-listen-tint] > .ct-navbar { transition: background-color 1.6s ease-in-out, color .5s linear .55s; }
+.ct-page[data-listen-tint] > .ct-navbar::before { transition: opacity .3s ease, background-color 1.6s ease-in-out; }
 
 /* 공통 Footer: 페이지 여백을 뚫고 화면 끝까지 (스크롤 컨테이너가 가로 넘침을 숨김), 아래 여백은 Footer 가 대신 */
 .page > .page-content:has(> .site-footer) { padding-bottom: 0; }

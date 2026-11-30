@@ -9,7 +9,7 @@ import { useEffect, useRef } from "react";
 import { contrastRatio } from "@/lib/album-theme";
 
 // 조정값 (Grainient의 props에 해당)
-const LOOK = {
+export const LOOK = {
   // 움직임 — 잔잔하게
   speed: 0.008,      // 흐름 속도
   warp: 2.0,         // 도메인 워프 세기 (클수록 소용돌이가 큼)
@@ -36,7 +36,7 @@ precision highp float;
 uniform vec2 uRes;
 uniform float uTime;
 uniform vec3 uC1, uC2, uC3;
-uniform float uWarp, uScale, uWave, uGrain, uAccentMix, uSharp, uAccentAt;
+uniform float uWarp, uScale, uWave, uGrain, uAccentMix;
 out vec4 outColor;
 
 vec2 hash2(vec2 p) {
@@ -66,10 +66,8 @@ void main() {
   vec2 q = vec2(fbm(p + vec2(0.0, t * 0.7)), fbm(p + vec2(5.2, 1.3) - t * 0.6));
   vec2 r = vec2(fbm(p + uWarp * q + vec2(1.7, 9.2) + t * 0.35), fbm(p + uWarp * q + vec2(8.3, 2.8) - t * 0.3));
   float f = fbm(p + uWarp * r);
-  // 색이 섞이는 경계의 폭 (uSharp 1 = 앨범 상세의 폭, 클수록 경계가 또렷함)
-  float a = smoothstep(0.03 - 0.35 / uSharp, 0.03 + 0.35 / uSharp, f);
-  // uAccentAt: 3번 색이 나타나는 문턱 (0.26 = 앨범 상세, 낮출수록 넓게 나타남)
-  float b = smoothstep(uAccentAt - 0.24 / uSharp, uAccentAt + 0.24 / uSharp, r.x + 0.35 * q.y);
+  float a = smoothstep(-0.32, 0.38, f);
+  float b = smoothstep(0.02, 0.5, r.x + 0.35 * q.y);
   vec3 col = mix(uC2, uC1, a);
   col = mix(col, uC3, b * uAccentMix);
   col += uGrain * grain(gl_FragCoord.xy);
@@ -188,8 +186,6 @@ export default function AlbumGrainient({ color, ink, image, className = "" }) {
     gl.uniform1f(u("uWave"), LOOK.wave);
     gl.uniform1f(u("uGrain"), LOOK.grain);
     gl.uniform1f(u("uAccentMix"), LOOK.accentMix);
-    gl.uniform1f(u("uSharp"), 1);
-    gl.uniform1f(u("uAccentAt"), 0.26);
 
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const start = performance.now() - Math.random() * 60000; // 앨범마다 다른 무늬에서 시작
