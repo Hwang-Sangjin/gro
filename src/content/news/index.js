@@ -95,6 +95,7 @@ const ALL = [
   },
 ].sort((a, b) => b.date.localeCompare(a.date));
 export const STORIES = ALL.filter((s) => !s.draft);
+export const REVIEW_STORIES = ALL;   // /news?draft=1 (검토용 목록)에서만 씀
 
 export const getStory = (slug) => ALL.find((s) => s.slug === slug) ?? null;
 export const nextStory = (slug) => {

@@ -3,7 +3,7 @@
 import { MONOTON } from "@/lib/fonts";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { CATEGORIES, STORIES, categoryName, formatDate } from "@/content/news";
+import { CATEGORIES, REVIEW_STORIES, STORIES, categoryName, formatDate } from "@/content/news";
 import StoryCover from "@/content/news/Covers";
 import Reveal, { RiseText } from "@/components/story/Reveal";
 
@@ -22,9 +22,11 @@ function Meta({ s }) {
 
 export default function NewsIndex() {
   const [tab, setTab] = useState("all");
+  const [review, setReview] = useState(false);   // ?draft=1: 공개 전 글(draft)도 목록에 보임 (검토용)
   // ?category=picks 로 바로 열기 (마운트 후에 읽음)
   useEffect(() => {
-    const c = new URLSearchParams(location.search).get("category");
+    const q = new URLSearchParams(location.search), c = q.get("category");
+    setReview(q.get("draft") === "1");
     if (CATEGORIES.some((x) => x.key === c)) setTab(c);
   }, []);
   function pick(key) {
@@ -33,7 +35,8 @@ export default function NewsIndex() {
     if (key === "all") url.searchParams.delete("category"); else url.searchParams.set("category", key);
     history.replaceState(history.state, "", url);
   }
-  const list = STORIES.filter((s) => tab === "all" || s.category === tab);
+  const all = review ? REVIEW_STORIES : STORIES;
+  const list = all.filter((s) => tab === "all" || s.category === tab);
   const [lead, ...rest] = list;
 
   return (
@@ -54,7 +57,7 @@ export default function NewsIndex() {
       <Reveal delay={200} className="mt-10 border-y-[3px] border-(--ink) py-4">
         <div role="tablist" aria-label="Categories" className="flex flex-wrap items-baseline gap-x-[clamp(.6rem,1.2vw,1.4rem)] gap-y-1">
           {TABS.map((t, i) => {
-            const n = t.key === "all" ? STORIES.length : STORIES.filter((s) => s.category === t.key).length;
+            const n = t.key === "all" ? all.length : all.filter((s) => s.category === t.key).length;
             const on = tab === t.key;
             return (
               <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => pick(t.key)}
@@ -71,7 +74,7 @@ export default function NewsIndex() {
         </div>
       </Reveal>
 
-      <div key={tab}>
+      <div key={`${tab}${review}`}>
         {lead && (
           <Reveal className="mt-12">
             <Link href={`/news/${lead.slug}`} className="group grid items-center gap-8 md:grid-cols-[minmax(0,560px)_1fr] md:gap-14">
