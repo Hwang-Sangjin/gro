@@ -38,9 +38,10 @@ uniform float uTime;
 uniform vec3 uC1, uC2, uC3;
 uniform float uWarp, uScale, uWave, uGrain, uAccentMix;
 uniform vec2 uThird;   // 3번 색이 나타나는 구간 (앨범 상세 0.02 … 0.5 · Listen 은 더 넓게)
-#ifdef TRAIL
-uniform vec4 uTrail[12];  // 마우스가 지나간 자리들 (Listen): xy = 자리(캔버스 px) · zw = 그 자리의 무늬를 끄는 벡터 (무늬 단위, 시간이 지나면 0 으로)
-uniform float uTrailR;    // 한 자리가 영향을 주는 반지름 (짧은 변의 배)
+#ifdef FLOW
+precision highp sampler2D;
+uniform sampler2D uFlowVel, uFlowDye;  // 마우스가 만든 흐름 (Listen · listenFlow.js): 속도 · 물감 (r = 3번 색 쪽, g = 2번 색 쪽)
+uniform vec2 uFlow;                    // x = 속도가 무늬를 미는 정도 · y = 물감이 색을 덮는 최대 세기
 #endif
 uniform vec4 uSpot;    // 무대 조명 (Listen): xy = 가운데(캔버스 px) · z = 반지름(짧은 변의 배) · w = 세기 (0 = 없음, 앨범 상세)
 out vec4 outColor;
@@ -66,16 +67,10 @@ float grain(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.54
 void main() {
   vec2 p = (gl_FragCoord.xy - 0.5 * uRes) / min(uRes.x, uRes.y) * uScale;
   float t = uTime;
-#ifdef TRAIL
-  // 마우스가 지나간 방향으로 무늬가 쓸려 감 (색은 그대로, 모양만)
-  vec2 drag = vec2(0.0);
-  for (int i = 0; i < 12; i++) {
-    vec2 d = (gl_FragCoord.xy - uTrail[i].xy) / min(uRes.x, uRes.y);
-    drag += uTrail[i].zw * exp(-dot(d, d) / (uTrailR * uTrailR));
-  }
-  float dl = length(drag);
-  if (dl > 0.26) drag *= 0.26 / dl;
-  p -= drag;
+#ifdef FLOW
+  // 마우스가 만든 흐름이 무늬를 살짝 밀고 감
+  vec2 fuv = gl_FragCoord.xy / uRes;
+  p -= texture(uFlowVel, fuv).xy * uFlow.x;
 #endif
   // 부드러운 물결
   p += uWave * vec2(sin(p.y * 2.6 + t * 1.3), cos(p.x * 2.2 - t * 1.1));
@@ -91,6 +86,12 @@ void main() {
   float b = smoothstep(uThird.x, uThird.y, r.x + 0.35 * q.y + 0.42 * lift);
   vec3 col = mix(uC2, uC1, a);
   col = mix(col, uC3, b * uAccentMix);
+#ifdef FLOW
+  // 물감: 소용돌이치는 자국이 2번 · 3번 색으로 물듦 (새 색은 넣지 않음)
+  vec2 dye = clamp(texture(uFlowDye, fuv).rg, 0.0, 1.0);
+  col = mix(col, uC3, dye.r * uFlow.y);
+  col = mix(col, uC2, dye.g * uFlow.y);
+#endif
   col += uGrain * grain(gl_FragCoord.xy);
   outColor = vec4(col, 1.0);
 }`;
