@@ -2,7 +2,10 @@
 import { useEffect, useRef, useState } from "react";
 import { loadYouTubeAPI } from "@/lib/youtube-player";
 
-export default function YouTubeAlbumPlayer({ playlistId, previewUrl, albumTitle, onPlayingChange }) {
+// onTrackChange(n): 재생이 시작될 때마다 재생목록에서 몇 번째 곡인지 알려 줌 (없어도 됨)
+export default function YouTubeAlbumPlayer({ playlistId, previewUrl, albumTitle, onPlayingChange, onTrackChange }) {
+  const trackRef = useRef(onTrackChange);
+  useEffect(() => { trackRef.current = onTrackChange; });
   const host = useRef(null);
   const player = useRef(null);
   const [requested, setRequested] = useState(false);
@@ -44,6 +47,7 @@ export default function YouTubeAlbumPlayer({ playlistId, previewUrl, albumTitle,
             if (disposed) return;
             const playing = event.data === 1;
             onPlayingChange(playing);
+            if (playing) trackRef.current?.(event.target.getPlaylistIndex?.() ?? null);
             setStatus(playing ? "playing" : event.data === 3 ? "buffering" : "ready");
           },
           onError: fail,

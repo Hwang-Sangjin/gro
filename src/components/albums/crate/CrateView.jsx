@@ -446,6 +446,13 @@ export default function CrateView({ gridRef, view, onViewChange, title, total = 
     sampleAccent(front.image).then((accent) => { if (accent) { accents.current.set(slug, accent); bumpAccent((n) => n + 1); } });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [want, front?.slug]);
+  // 판의 자리 (화면 px): 재생 중에는 배경의 흐름이 판 둘레에서 흘러나옴. 자리는 crateEngine 이 덮개에 적어 둠
+  const discSource = useCallback(() => {
+    const h = hostRef.current;
+    if (!h) return null;
+    const v = (k) => parseFloat(h.style.getPropertyValue(k)), x = v("--listen-disc-x"), y = v("--listen-disc-y"), r = v("--listen-disc-r"), box = h.getBoundingClientRect();
+    return Number.isFinite(x) && Number.isFinite(y) && r > 0 ? { x: box.left + x, y: box.top + y, r } : null;
+  }, []);
   const themeRef = useRef(null);   // 마지막으로 보인 앨범의 색 (사라지는 동안에도 그 색으로)
   if (front && !front.divider) themeRef.current = getAlbumTheme(roomColor(front.color, accents.current.get(front.slug)));
   const theme = themeRef.current;
@@ -530,7 +537,7 @@ export default function CrateView({ gridRef, view, onViewChange, title, total = 
               바탕색은 WebGL 을 못 쓸 때 보이는 단색 */}
           {fluid && theme && (
             <div className={`absolute inset-0 isolate transition-opacity ease-in-out motion-reduce:transition-none ${tinted ? "opacity-100 duration-[1600ms]" : "opacity-0 duration-[600ms]"}`} style={{ backgroundColor: theme.background }}>
-              <ListenFluid on={tinted} color={theme.background} ink={theme.foreground} className="absolute inset-0 h-full w-full" />
+              <ListenFluid on={tinted} color={theme.background} ink={theme.foreground} playing={spinning} track={music.track ?? null} source={discSource} className="absolute inset-0 h-full w-full" />
               <span className="absolute inset-0 bg-(image:--paper-texture-image) bg-[length:var(--paper-texture-size)_var(--paper-texture-size)] bg-repeat opacity-(--paper-texture-opacity) mix-blend-soft-light" />
             </div>
           )}

@@ -62,7 +62,7 @@ export function createRoomMusic(host, onState) {
             sync();   // 만드는 사이 앨범이 바뀌었으면 여기서 새 재생목록으로
           },
           // 오류 표시는 실제로 재생이 시작될 때만 지움 (예전: 상태가 바뀌기만 해도 지워져 "Paused" 로 보였음)
-          onStateChange(e) { if (disposed) return; if (e.data === 1) clearTimeout(failTimer); emit({ playing: e.data === 1, buffering: e.data === 3, blocked: false, error: e.data === 1 ? false : state.error }); },
+          onStateChange(e) { if (disposed) return; if (e.data === 1) clearTimeout(failTimer); emit({ playing: e.data === 1, buffering: e.data === 3, blocked: false, error: e.data === 1 ? false : state.error, ...(e.data === 1 ? { track: e.target.getPlaylistIndex?.() ?? null } : null) }); },   // track: 재생목록에서 몇 번째 곡인지 (Listen 배경이 곡이 바뀌는 순간을 앎)
           // 못 불러옴: 재생목록의 다음 곡으로 넘어가 재생되면 그대로 두고, 4초 안에 안 되면 플레이어를 비움 (예전 판이 남아 재생되지 않게)
           onError() { if (!disposed) emit({ error: true, playing: false, buffering: false }); },
           onAutoplayBlocked() { if (!disposed) emit({ blocked: true, playing: false }); },

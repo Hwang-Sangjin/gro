@@ -37,13 +37,29 @@ export const LISTEN = {
   flowDyeDecay: 1.3,    // 자국이 사라지는 빠르기 (클수록 금방 사라짐)
   flowSwap: 1.1,        // 자국의 색이 연한 층 ↔ 진한 층으로 바뀌는 주기의 빠르기
   flowRest: 7,          // 마우스가 멈춘 뒤 이 시간(초)이 지나면 계산을 쉼
+  // 재생 연동: 재생 중에는 판 둘레를 도는 한 점에서 흐름이 계속 흘러나옴 (판이 도는 방향으로 감김). 멈추면 저절로 잦아듦
+  //  YouTube 는 소리 데이터를 주지 않아서 박자 · 음량에 맞추는 것은 아님 — 재생 여부 · 곡이 바뀌는 순간만 앎
+  play: true,           // false = 재생과 무관
+  playTurn: 2.6,        // 흐름이 나오는 점이 판 둘레를 도는 빠르기 (rad/초 · 33⅓ RPM 은 3.5)
+  playRing: 1.02,       // 그 점이 도는 반지름 (판 반지름의 배 — 1 보다 조금 커야 판 밖에서 보임)
+  playEvery: 0.05,      // 흐름을 한 번 떨어뜨리는 간격(초)
+  playForce: 11,        // 판이 도는 방향으로 미는 힘
+  playOut: 4,           // 바깥으로 미는 힘
+  playDye: 0.04,        // 한 번에 떨어뜨리는 물감의 양
+  burst: 38,            // 재생을 시작할 때 · 곡이 바뀔 때 한 번 퍼지는 힘
+  burstDye: 0.16,       // 그때의 물감 양
   resolution: 0.45,     // 렌더 해상도 배율 (상세 0.6 — 3D 장면과 같이 돌아서 조금 낮춤)
 };
 
-/** on: 켜짐 (Listen 무대에 판이 있음) · color: 앨범 바탕색 · ink: 그 위의 글자색 (album-theme) */
-export default function ListenFluid({ on, color, ink, className = "" }) {
+/**
+ * on: 켜짐 (Listen 무대에 판이 있음) · color: 앨범 바탕색 · ink: 그 위의 글자색 (album-theme)
+ * playing: 지금 이 판을 틀고 있음 · track: 재생목록에서 몇 번째 곡인지 (바뀌면 한 번 퍼짐)
+ * source: () => { x, y, r } | null — 판의 가운데와 반지름 (화면 px). 재생 중의 흐름이 여기서 나옴
+ */
+export default function ListenFluid({ on, color, ink, playing = false, track = null, source = null, className = "" }) {
   const canvasRef = useRef(null);
-  const state = useRef({ on: false, color: null, ink: null, retone: () => {}, wake: () => {} });
+  const state = useRef({ on: false, color: null, ink: null, playing: false, track: null, source: null, retone: () => {}, wake: () => {}, burst: () => {} });
+  state.current.source = source;
 
   useEffect(() => {
     const canvas = canvasRef.current, st = state.current;
@@ -117,6 +133,27 @@ export default function ListenFluid({ on, color, ink, className = "" }) {
       stirredAt = now; resting = false;
     };
     if (flow) window.addEventListener("pointermove", onMove, { passive: true });
+    // 재생 연동: 판의 자리(st.source)를 캔버스 좌표(0…1, y 는 아래에서 위로)로. 화면 밖이면 null
+    const disc = () => {
+      const src = LISTEN.play && flow?.ok ? st.source?.() : null, r = canvas.getBoundingClientRect();
+      if (!src || !r.width || !r.height || !(src.r > 0)) return null;
+      const x = (src.x - r.left) / r.width, y = 1 - (src.y - r.top) / r.height;
+      if (x < -0.2 || x > 1.2 || y < -0.2 || y > 1.2) return null;
+      return { x, y, rx: (src.r * LISTEN.playRing) / r.width, ry: (src.r * LISTEN.playRing) / r.height };
+    };
+    let turn = Math.random() * 6.28, sinceDrop = 0;
+    // 판 둘레의 한 점(각도 a)에 흐름을 떨어뜨림: around = 판이 도는 방향(화면에서 시계 방향)의 힘 · out = 바깥으로의 힘
+    const drop = (d, a, around, out, dye, now) => {
+      const c = Math.cos(a), s = Math.sin(a), k = (now / 1000) * LISTEN.flowSwap;
+      flow.splat(d.x + c * d.rx, d.y + s * d.ry, s * around + c * out, -c * around + s * out, dye * (0.5 + 0.5 * Math.sin(k)), dye * (0.5 - 0.5 * Math.sin(k)));
+      stirredAt = now; resting = false;
+    };
+    // 재생을 시작할 때 · 곡이 바뀔 때: 판 둘레 전체에서 한 번 퍼짐
+    st.burst = () => {
+      const d = st.on ? disc() : null, now = performance.now();
+      if (!d) return;
+      for (let i = 0; i < 10; i++) drop(d, turn + (i / 10) * Math.PI * 2, LISTEN.burst * 0.4, LISTEN.burst, LISTEN.burstDye, now);
+    };
     function draw() {
       if (!cur) return;
       gl.useProgram(prog);
@@ -138,7 +175,16 @@ export default function ListenFluid({ on, color, ink, className = "" }) {
       const k = 1 - Math.exp(-dt / LISTEN.ease);
       for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) cur[i][j] += (target[i][j] - cur[i][j]) * k;
       time += dt * LOOK.speed * 10;
-      // 유체 한 걸음. 마우스가 멈추고 한참 지나면 남은 것을 지우고 쉼
+      // 재생 중: 판 둘레를 도는 점에서 흐름이 조금씩 계속 나옴
+      if (st.playing && st.on) {
+        turn -= dt * LISTEN.playTurn; sinceDrop += dt;
+        if (sinceDrop >= LISTEN.playEvery) {
+          sinceDrop = 0;
+          const d = disc();
+          if (d) drop(d, turn, LISTEN.playForce, LISTEN.playOut, LISTEN.playDye, now);
+        }
+      }
+      // 유체 한 걸음. 마우스 · 재생이 멈추고 한참 지나면 남은 것을 지우고 쉼
       if (flow?.ok && !resting) {
         if (now - stirredAt < LISTEN.flowRest * 1000) flow.step(Math.max(dt, 0.004));
         else { flow.clear(); resting = true; }
@@ -177,7 +223,7 @@ export default function ListenFluid({ on, color, ink, className = "" }) {
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("pointermove", onMove);
       flow?.dispose();
-      st.retone = () => {}; st.wake = () => {};
+      st.retone = () => {}; st.wake = () => {}; st.burst = () => {};
       delete canvas.dataset.ready;
       gl.deleteBuffer(buf); gl.deleteProgram(prog);
       // loseContext()는 쓰지 않음 (AlbumGrainient 와 같은 이유: StrictMode 재마운트가 죽은 컨텍스트를 받음)
@@ -189,6 +235,13 @@ export default function ListenFluid({ on, color, ink, className = "" }) {
     st.on = !!on; st.color = color || null; st.ink = ink || null;
     st.retone(); st.wake();
   }, [on, color, ink]);
+
+  // 재생 시작 · 곡 바뀜 → 한 번 퍼짐 (멈추는 것은 흐름이 저절로 잦아듦)
+  useEffect(() => {
+    const st = state.current, started = !!playing && !st.playing, next = !!playing && st.playing && track != null && st.track != null && track !== st.track;
+    st.playing = !!playing; st.track = track;
+    if (started || next) st.burst();
+  }, [playing, track]);
 
   return <canvas ref={canvasRef} aria-hidden="true" className={`pointer-events-none block ${className}`} />;
 }

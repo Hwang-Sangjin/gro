@@ -1,7 +1,7 @@
 "use client";
 import { SLEEVE_DEPTH, sleeveColors } from "./sleeveDepth";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useIntro } from "@/components/intro/intro-context";
 import YouTubeAlbumPlayer from "./YouTubeAlbumPlayer";
 import ShelfButtons from "./ShelfButtons";
@@ -99,6 +99,12 @@ export default function AlbumDetailView({ album }) {
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [track, setTrack] = useState(null);   // 재생목록에서 몇 번째 곡인지 (배경이 곡이 바뀌는 순간 한 번 퍼짐)
+  // 판의 자리 (화면 px): 재생 중에는 배경의 흐름이 판 둘레에서 흘러나옴
+  const discSource = useCallback(() => {
+    const box = discBox.current?.getBoundingClientRect();
+    return box?.width ? { x: box.left + box.width / 2, y: box.top + box.height / 2, r: box.width * 0.48 } : null;
+  }, []);
   // 재생 중이면 헤더에 "Now spinning — 앨범" 표시. 페이지를 떠나도 재생은 멈추므로 언마운트 때 지움
   useEffect(() => {
     setNowSpinning(playing ? { slug: album.slug, title: album.title, artist: album.artistNames } : null);
@@ -160,7 +166,7 @@ export default function AlbumDetailView({ album }) {
             화면 크기 캔버스가 페이지 안에서 sticky로 따라다니고, 헤더 아래에서 서서히 나타남 */}
         {discReady && (
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-20">
-            <ListenFluid on color={color} ink={ink} className="sticky top-0 h-svh w-full opacity-0 transition-opacity duration-1000 data-[ready=true]:opacity-100 [mask-image:linear-gradient(to_bottom,transparent_0,transparent_90px,#000_300px)]" />
+            <ListenFluid on color={color} ink={ink} playing={playing && !swapping} track={track} source={discSource} className="sticky top-0 h-svh w-full opacity-0 transition-opacity duration-1000 data-[ready=true]:opacity-100 [mask-image:linear-gradient(to_bottom,transparent_0,transparent_90px,#000_300px)]" />
           </div>
         )}
         {/* 종이 질감 (Home·Digging·헤더와 같은 이미지·세기) */}
@@ -258,7 +264,7 @@ export default function AlbumDetailView({ album }) {
             </Fade>
           </div>
           <Fade show={discReady} delay={620} className="min-w-0">
-            <YouTubeAlbumPlayer key={album.slug} playlistId={album.youtubePlaylistId} previewUrl={album.thumbUrl || album.coverUrl} albumTitle={album.title} onPlayingChange={setPlaying} />
+            <YouTubeAlbumPlayer key={album.slug} playlistId={album.youtubePlaylistId} previewUrl={album.thumbUrl || album.coverUrl} albumTitle={album.title} onPlayingChange={setPlaying} onTrackChange={setTrack} />
           </Fade>
           </div>
         </div>

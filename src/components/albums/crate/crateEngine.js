@@ -331,7 +331,8 @@ export function createCrateEngine({ host, onFront, onOpen, onSettled, onPeel, on
     // (2026-11-23) 그리드 카드에는 비닐 · 마감이 없음 → 카드 자리에 가까울수록 옅게 (Grid ↔ Crate 전환에서 비닐이 툭 생기거나 사라지지 않게)
     //  + 주름 지도가 늦게 준비되면 그때부터 서서히
     f.u.uOpacity.value = p.o * (1 - (slot.gridK || 0)); f.u.uWrap.value = fx.wrapReady(f); f.u.uGloss.value = 1 - ss(0.3, 1.8, near);
-    f.u.uLight.value.set(hover.x * 0.55 + slot.d * 0.9, hover.y * 0.3);
+    // Listening 에서는 빛이 마우스를 따라가지 않음 (2026-11-30 사용자 요청: 비닐은 그대로 두되 마우스에는 반응하지 않게 — 마우스에는 배경이 반응함). Crate 에서는 그대로
+    f.u.uLight.value.set(hover.x * 0.55 * (1 - L) + slot.d * 0.9, hover.y * 0.3 * (1 - L));
     st.mesh.visible = plain && !!slot.card.isNew && !isPeeled(slot.card.slug); st.mesh.renderOrder = m.renderOrder + 2;
     // 떼어져 떨어지는 동안(fly 0→1): 당긴 쪽으로 밀려나며 아래로 떨어지고 · 돌고 · 옅어짐
     const fl = slot.fly;
@@ -583,6 +584,10 @@ export function createCrateEngine({ host, onFront, onOpen, onSettled, onPeel, on
       // 판에서 재킷 밖으로 나와 보이는 쪽의 가운데 ("Click to play" 안내가 놓일 자리)
       host.style.setProperty('--disc-x', `${(gx + jPx * 1.04 + jPx * 0.94 * 0.22).toFixed(0)}px`);
       host.style.setProperty('--disc-y', `${((top + bottom) / 2).toFixed(0)}px`);
+      // 판의 가운데 · 반지름 (재생 중 배경의 흐름이 판 둘레에서 나옴 — ListenFluid)
+      host.style.setProperty('--listen-disc-x', `${(gx + jPx * 1.04).toFixed(0)}`);
+      host.style.setProperty('--listen-disc-y', `${((top + bottom) / 2).toFixed(0)}`);
+      host.style.setProperty('--listen-disc-r', `${(jPx * 0.47).toFixed(0)}`);
     }
   }
   // 선반의 자리: d = 왼쪽 끝에서 몇 번째(소수) · raw = 판 번호(감지 않은 것 — 선반은 끝없이 돌지 않음)
