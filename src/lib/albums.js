@@ -31,6 +31,35 @@ export async function countNewIn(supabase) {
   return count ?? 0;
 }
 
+// 앨범 상세 아래 "Keep digging" 에 걸 판: 같은 아티스트 먼저(최대 RELATED_ARTIST 장), 나머지는 같은 장르에서
+//  - 고르는 순서를 이 앨범의 slug 로 섞음 → 앨범마다 다른 판이 걸려 모든 판이 골고루 링크되고, 같은 앨범에서는 늘 같은 판 (페이지 캐시 · 검색엔진에 그대로)
+//  - 장르가 둘이면 번갈아 가며 고름
+//  - 못 읽으면 빈 목록 (구역만 안 나옴, 앨범 페이지는 그대로)
+export const RELATED_COUNT = 4;
+const RELATED_ARTIST = 2;
+// 문자열 → 숫자 (FNV-1a). 같은 글자면 늘 같은 값
+const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
+export async function fetchRelatedAlbums(supabase, { id, slug, artistNames, genreIds = [] }) {
+  const sameArtist = artistNames && !/^various artists$/i.test(artistNames.trim());   // 편집 음반끼리는 같은 아티스트가 아님
+  const [artist, ...genres] = await Promise.all([
+    sameArtist
+      ? supabase.from("albums").select(CARD_COLUMNS).eq("status", "published").eq("artist_names", artistNames).neq("id", id).limit(24)
+      : { data: [] },
+    // 자기 자신 + 아티스트 쪽에서 이미 고른 판이 섞여 올 수 있어 넉넉히
+    ...genreIds.slice(0, 3).map((g) => supabase.rpc("digging_shuffle", { p_seed: slug, p_offset: 0, p_genre_id: String(g), p_limit: RELATED_COUNT + RELATED_ARTIST + 1 }).select(CARD_COLUMNS)),
+  ].map((q) => Promise.resolve(q).then((r) => r.data ?? [], () => [])));
+  const picked = artist.sort((a, b) => hash(slug + a.slug) - hash(slug + b.slug)).slice(0, RELATED_ARTIST);
+  const seen = new Set([id, ...picked.map((a) => a.id)]);
+  for (let i = 0; picked.length < RELATED_COUNT && genres.some((list) => i < list.length); i++) {
+    for (const list of genres) {
+      const a = list[i];
+      if (!a || seen.has(a.id) || picked.length >= RELATED_COUNT) continue;
+      seen.add(a.id); picked.push(a);
+    }
+  }
+  return picked;
+}
+
 // Digging 의 정렬 (2026-11-22): 기본은 섞은 순서(shuffle). 나머지는 표에서 바로 순서대로 읽음 (fetchSortedPage)
 export const DIGGING_SORTS = [
   { key: "shuffle", name: "Shuffled" },

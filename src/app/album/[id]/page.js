@@ -1,7 +1,8 @@
 import { cache } from "react";
 import { notFound } from "next/navigation";
 import { publicClient } from "@/lib/publicSupabase";
-import { coverUrl } from "@/lib/albums";
+import { coverUrl, fetchRelatedAlbums } from "@/lib/albums";
+import { getGenreName } from "@/lib/genres";
 import AlbumDetailView from "@/components/album/AlbumDetailView";
 import { JsonLd, albumLd } from "@/lib/jsonLd";
 
@@ -38,14 +39,19 @@ export default async function Album({ params }) {
   const { id: slug } = await params;
   const supabase = publicClient();
   const { data, error } = await supabase.from("albums")
-    .select("id, slug, title, artist_names, cover_path, thumb_path, cover_color, release_year, format, label, description, youtube_playlist_id, rpm")
+    .select("id, slug, title, artist_names, cover_path, thumb_path, cover_color, release_year, format, label, description, youtube_playlist_id, rpm, album_genres(genre_id, genres(slug))")
     .eq("slug", slug).eq("status", "published").maybeSingle();
   if (error) throw new Error("Couldn’t load album details.");
   if (!data) notFound();
-  const { data: tracks, error: tracksError } = await supabase.from("tracks")
-    .select("disc_no, side, side_position, title, duration_sec")
-    .eq("album_id", data.id)
-    .order("disc_no").order("side").order("side_position");
+  const genres = (data.album_genres ?? []).filter((g) => g.genres?.slug);
+  // 곡 목록과, 아래 "Keep digging" 에 걸 판(같은 아티스트 · 같은 장르)을 같이 읽음
+  const [{ data: tracks, error: tracksError }, related] = await Promise.all([
+    supabase.from("tracks")
+      .select("disc_no, side, side_position, title, duration_sec")
+      .eq("album_id", data.id)
+      .order("disc_no").order("side").order("side_position"),
+    fetchRelatedAlbums(supabase, { id: data.id, slug: data.slug, artistNames: data.artist_names, genreIds: genres.map((g) => g.genre_id) }).catch(() => []),
+  ]);
   const album = { id: data.id, slug: data.slug,
     title: data.title, artistNames: data.artist_names,
     coverUrl: coverUrl(data.cover_path || data.thumb_path), thumbUrl: coverUrl(data.thumb_path), coverColor: data.cover_color,
@@ -53,6 +59,7 @@ export default async function Album({ params }) {
     tracksUnavailable: Boolean(tracksError),
     tracks: (tracksError ? [] : tracks || []).map(track => ({ discNo: track.disc_no,
       side: track.side, position: track.side_position, title: track.title, durationSec: track.duration_sec })),
-    youtubePlaylistId: data.youtube_playlist_id, rpm: data.rpm, description: data.description };
-  return <><JsonLd data={albumLd(album)} /><AlbumDetailView album={album} /></>;
+    youtubePlaylistId: data.youtube_playlist_id, rpm: data.rpm, description: data.description,
+    genres: genres.map((g) => ({ slug: g.genres.slug, name: getGenreName(g.genres.slug) })) };
+  return <><JsonLd data={albumLd(album)} /><AlbumDetailView album={album} related={related} /></>;
 }

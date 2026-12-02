@@ -16,7 +16,8 @@ export function originLabel(path) {
   try { return `@${decodeURIComponent(m[1])}`; } catch { return `@${m[1]}`; }
 }
 // 커버 이동 전환을 쓰는 페이지 (Home New Vinyls 는 돌아갈 곳은 Digging 그대로)
-export const isCoverFlightSource = (path) => path === "/" || originLabel(path) !== null;
+//  앨범 상세의 "Keep digging" 에서 다른 앨범을 열 때도 같은 전환 (돌아갈 곳은 Digging)
+export const isCoverFlightSource = (path) => path === "/" || originLabel(path) !== null || /^\/album\/[^/]+$/.test(path);
 
 const DEFAULT = { href: "/digging", label: "Digging" };
 const KEY = "grooves:album-origin";

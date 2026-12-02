@@ -6,6 +6,8 @@ import { useIntro } from "@/components/intro/intro-context";
 import YouTubeAlbumPlayer from "./YouTubeAlbumPlayer";
 import ShelfButtons from "./ShelfButtons";
 import AlbumBackLink from "@/components/albums/AlbumBackLink";
+import AlbumGrid from "@/components/albums/AlbumGrid";
+import Link from "next/link";
 import { getAlbumTheme, getFooterPalette } from "@/lib/album-theme";
 import { isNeutral, roomColor } from "@/components/albums/crate/listenPalette";
 import { sampleAccent } from "./AlbumGrainient";
@@ -44,7 +46,8 @@ function Fade({ show, delay = 0, className = "", children }) {
 const duration = sec => sec == null ? "—" : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 
 // Presentational only: complete URLs and camelCase props come from the page.
-export default function AlbumDetailView({ album }) {
+// related: 아래 "Keep digging" 에 걸 판 (카드 한 장의 칸 그대로: lib/albums fetchRelatedAlbums)
+export default function AlbumDetailView({ album, related = [] }) {
   const art = useRef(null);
   const { done } = useIntro();
   const [discReady, setDiscReady] = useState(false);
@@ -268,6 +271,26 @@ export default function AlbumDetailView({ album }) {
           </Fade>
           </div>
         </div>
+        {/* Keep digging: 같은 아티스트 · 같은 장르의 다른 판 (Digging 과 같은 카드 — 누르면 커버가 그 앨범으로 날아감) + 장르 전체 보기
+            앨범끼리 서로 이어 주는 자리: 예전엔 앨범 페이지에서 다른 앨범으로 가는 길이 없었음 */}
+        {related.length > 0 && (
+          <section aria-labelledby="keep-digging" className="mt-24 md:mt-32" style={{ "--ink": ink }}>
+            <Fade show={discReady} delay={700}>
+              <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-b border-current/25 pb-5">
+                <h2 id="keep-digging" className="text-[11px] font-medium uppercase tracking-[.24em]">Keep digging</h2>
+                {album.genres?.length > 0 && <div className="flex flex-wrap gap-2">
+                  {album.genres.map(g => <Link key={g.slug} href={`/digging?genre=${g.slug}`}
+                    className="group inline-flex min-h-10 items-center gap-2 rounded-full border border-current/30 px-4 text-[13px] tracking-[.04em] transition-colors hover:border-current focus-visible:outline-2 focus-visible:outline-offset-4">
+                    More {g.name}
+                    <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3 transition-transform duration-300 group-hover:translate-x-0.5" fill="none" stroke="currentColor" strokeWidth="1.4"><path d="M3 8h10M9 4l4 4-4 4" /></svg>
+                  </Link>)}
+                </div>}
+              </div>
+            </Fade>
+            {/* 넓으면 네 장 한 줄, 좁으면 두 장씩 두 줄 (Digging 그리드의 세 칸 구간에서는 한 장이 남으므로 두 칸으로) */}
+            <AlbumGrid albums={related} className="mt-10 max-[900px]:grid-cols-2!" />
+          </section>
+        )}
         </div>
         {/* 공통 Footer: 앨범 배경 안에 두어 색이 끊기지 않게. 밝은 배경이면 브라운 슬리브, 어두우면 크림 */}
         <div aria-hidden="true" className="h-[clamp(5rem,10vw,9rem)]" />
