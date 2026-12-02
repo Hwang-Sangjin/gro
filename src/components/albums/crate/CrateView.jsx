@@ -142,8 +142,10 @@ function readCardsRaw(root) {
  * dividers: 칸막이를 무엇으로 나눌지 — "letters" (아티스트 A–Z 순으로 볼 때 이름 첫 글자) | "genre" (New in + 장르별) | null
  * title: 크레이트 왼쪽 위 큰 글자 (예: DIGGING, OWNED)
  * total: 이 목록의 전체 판 수 (그리드가 아직 다 받지 못했어도 번호 옆에 전체 수를 보여 주려고). 없으면 지금 꽂힌 수
+ * shoot: 촬영용 (/digging?shoot=1 — 2026-12-02) { album: 무대에 올릴 판의 slug | null }. Listen 이 소리 · YouTube 플레이어 없이 돎:
+ *   판이 무대에 다 올라오면 바늘이 저절로 내려가 판이 돌고, 턴테이블 · Space · Listen 버튼은 판과 바늘만 멈췄다 돌림
  */
-export default function CrateView({ gridRef, view, onViewChange, title, total = null, flat = "grid", dividers = null }) {
+export default function CrateView({ gridRef, view, onViewChange, title, total = null, flat = "grid", dividers = null, shoot = null }) {
   const groupRef = useRef(dividers);
   useEffect(() => { groupRef.current = dividers; });
   const [marks, setMarks] = useState([]);   // 글자 칸막이들 [{ i, label }] — 위쪽의 바로 가기 줄
@@ -202,7 +204,9 @@ export default function CrateView({ gridRef, view, onViewChange, title, total = 
   // ── 듣기: Home 의 "Now spinning" 카드와 같은 작은 플레이어 (YouTube 약관상 플레이어는 보여야 함 → 카드 안에)
   const musicHostRef = useRef(null), musicRef = useRef(null), playingRef = useRef(null);
   const [music, setMusic] = useState({ album: null, active: false, playing: false, buffering: false, blocked: false, error: false });
-  const stopMusic = useCallback(() => { wantRef.current = false; musicRef.current?.stop(); playingRef.current = null; setNowSpinning(null); }, []);
+  const [mute, setMute] = useState(null);   // 촬영용: 소리 없이 돌고 있는 판의 slug
+  const shootAuto = useRef(true);           // 촬영용: 처음 무대에 올라온 판은 저절로 돎
+  const stopMusic = useCallback(() => { wantRef.current = false; musicRef.current?.stop(); playingRef.current = null; setMute(null); setNowSpinning(null); }, []);
   useEffect(() => () => { musicRef.current?.dispose(); musicRef.current = null; if (playingRef.current) setNowSpinning(null); }, []);
   // 엔진은 한 번 만들고 계속 씀 → 전환 함수는 늘 최신 것을 ref 로 읽음
   // (앨범 상세에서 돌아오는 페이지 넘김 중에 엔진이 만들어지면 그때의 '전환 중' 상태가 굳어 클릭이 막히던 문제)
@@ -290,7 +294,7 @@ export default function CrateView({ gridRef, view, onViewChange, title, total = 
         if (view === "listen") {
           let last = null;
           try { last = sessionStorage.getItem(LAST_KEY); } catch {}
-          eng.toListen(cards, start, { slug: last });
+          eng.toListen(cards, start, { slug: last, pick: shoot?.album ?? null });
         } else eng.toCrate(cards, start);
       } else {
         if (eng.busy) return;
@@ -393,9 +397,16 @@ export default function CrateView({ gridRef, view, onViewChange, title, total = 
   // ── 정보 패널의 값 · 버튼
   const info = front && !front.divider ? details.current.get(front.slug) : null;
   const kind = info && kinds ? kinds.get(info.id) ?? null : null;
-  const listening = !!front && music.playing && playingRef.current?.slug === front.slug;
+  const listening = shoot ? !!front && mute === front.slug : !!front && music.playing && playingRef.current?.slug === front.slug;
   // Listen: 맨 앞 판을 틂. 이미 그 판이면 멈춤 · 다시 재생
   const listen = () => {
+    if (shoot) {   // 촬영용: 플레이어를 띄우지 않고 판 · 바늘만
+      if (!front || front.divider) return;
+      const on = mute !== front.slug;
+      setMute(on ? front.slug : null);
+      setNowSpinning(on ? { slug: front.slug, title: front.title, artist: front.artist } : null);
+      return;
+    }
     if (!front || !info?.youtube_playlist_id || !musicHostRef.current) return;
     musicRef.current ??= createRoomMusic(musicHostRef.current, setMusic);
     if (playingRef.current?.slug === front.slug) { wantRef.current = !music.playing; musicRef.current.set(playingRef.current, !music.playing); return; }
@@ -419,7 +430,7 @@ export default function CrateView({ gridRef, view, onViewChange, title, total = 
   }, [listening, front?.slug]);
   //  (2026-11-27 고침: 판을 바꾼 뒤 노래는 나오는데 바늘이 올라가 있었음 — "지금 트는 판이 이 판인지"(playingRef)를 판이 바뀌는 순간에만 봐서,
   //   곧이어 새 판을 틀기 시작해도 다시 보지 않았음 → 그릴 때마다 계산해 값이 바뀌면 엔진에 알림)
-  const spinning = spin && !!front && playingRef.current?.slug === front.slug;
+  const spinning = shoot ? listening : spin && !!front && playingRef.current?.slug === front.slug;
   useEffect(() => { engineRef.current?.setPlaying(spinning); }, [spinning]);
   // Listening 배경 (ListenFluid): 무대에 판이 있는 동안 화면 전체가 그 앨범 색의 흐르는 배경으로 서서히 바뀜. Crate · Grid 로 가면 종이색으로 돌아감
   //  한 번 Listen 에 들어간 뒤에만 만듦 (Grid · Crate 만 쓰는 동안은 WebGL 을 하나 더 띄우지 않게)
@@ -493,7 +504,7 @@ export default function CrateView({ gridRef, view, onViewChange, title, total = 
   //   그게 재킷이 올라오는 움직임 한가운데였음. 이제 움직임이 끝난 뒤에 뜸 → 바늘이 내려가는 때와도 맞음)
   //  그동안 먼저 틀던 판의 소리는 바로 멈춤 (판은 이미 재킷에 들어갔음)
   useEffect(() => {
-    if (mode3d !== "listen" || !front || autoRef.current !== front.slug) return;
+    if (shoot || mode3d !== "listen" || !front || autoRef.current !== front.slug) return;
     const old = playingRef.current;
     if (old && old.slug !== front.slug && musicRef.current) musicRef.current.set(old, false);
     if (info === undefined || !stageReady) return;
@@ -506,6 +517,18 @@ export default function CrateView({ gridRef, view, onViewChange, title, total = 
     setNowSpinning({ slug: front.slug, title: front.title, artist: front.artist });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode3d, front?.slug, info, stageReady]);
+  // 촬영용: 처음 올라온 판 · 책등을 눌러 올린 판은 무대가 가만히 선 뒤 잠깐 있다가 바늘이 내려감
+  useEffect(() => {
+    if (!shoot || mode3d !== "listen" || !front || front.divider || !stageReady) return;
+    if (!shootAuto.current && autoRef.current !== front.slug) return;
+    const t = setTimeout(() => {
+      shootAuto.current = false; autoRef.current = null;
+      setMute(front.slug);
+      setNowSpinning({ slug: front.slug, title: front.title, artist: front.artist });
+    }, 450);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shoot, mode3d, front?.slug, stageReady]);
   const togglePlay = () => {
     const m = musicRef.current, a = playingRef.current;
     if (!m || !a) return;
@@ -543,7 +566,7 @@ export default function CrateView({ gridRef, view, onViewChange, title, total = 
           )}
         </div>
         {/* 글자: 크레이트를 떠나자마자 빠지고, 돌아오면 판들이 거의 다 꽂힐 때 나타남 (CratePanel) */}
-        <CratePanel spinning={spinning} cardUp={music.active} marks={marks} onJump={(i) => engineRef.current?.goTo(i)} label={title} front={front} total={total} info={info} kind={kind} listening={listening} mode={mode3d} theme={themed && tinted ? theme : null}
+        <CratePanel spinning={spinning} cardUp={music.active} marks={marks} onJump={(i) => engineRef.current?.goTo(i)} label={title} front={front} total={total} info={info} kind={kind} listening={listening} canListen={shoot ? true : undefined} mode={mode3d} theme={themed && tinted ? theme : null}
           toggle={<ViewToggle view={is3d(view) ? view : flat} onChange={onViewChange} views={[flat, "crate", "listen"]} className="bg-(--bg) shadow-[0_1px_8px_rgb(0_0_0/0.12)]" />} sound={SFX ? <SoundToggle /> : null}
           onOpen={() => engineRef.current?.openFront()} onListen={listen} onShelf={shelve} />
         {/* 듣기 카드 ("Now spinning"): Listen 을 누르면 오른쪽 아래에 뜸. 판을 넘겨도 남고, 상자를 떠나면 닫힘 (좁은 화면에서는 쓰지 않음) */}

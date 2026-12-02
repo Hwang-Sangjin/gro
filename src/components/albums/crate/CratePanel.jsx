@@ -42,7 +42,7 @@ function facts(info) {
  * info: 맨 앞 판의 상세 (없으면 아직 받는 중) · kind: 내 선반에서의 자리 ("owned" | "wishlist" | null)
  * listening: 이 판을 지금 틀고 있음 · onOpen · onListen · onShelf(kind) · sound: 소리 켜기 버튼 (어디의 상자인지 옆)
  */
-export default function CratePanel({ label, toggle, sound = null, front, total, info, kind, listening, onOpen, onListen, onShelf, mode = "crate", marks = [], onJump, spinning = false, cardUp = false, theme = null }) {
+export default function CratePanel({ label, toggle, sound = null, front, total, info, kind, listening, onOpen, onListen, onShelf, mode = "crate", marks = [], onJump, spinning = false, cardUp = false, theme = null, canListen: forceListen }) {
   const L = mode === "listen";   // Listening: 아래에 책등 선반이 있어 패널을 짧게 · 좁은 화면에서도 듣기 버튼
   const n = front ? Math.max(front.n, total ?? 0) : 0;
   const rows = front && !front.divider ? facts(info) : [];
@@ -51,7 +51,7 @@ export default function CratePanel({ label, toggle, sound = null, front, total, 
   const tint = { color: L ? "var(--ink)" : `color-mix(in oklab, ${front?.color || "var(--ink)"} 35%, var(--ink))` };
   // theme (Listening 에서 배경이 앨범 색일 때): 이 층의 글자 · 버튼 · 칩 · 선반 받침이 그 색을 따름 — 글자 = foreground, 바탕 = background
   const vars = theme ? { "--ink": theme.foreground, "--cream": theme.background, "--bg": theme.background } : null;
-  const canListen = !!info?.youtube_playlist_id;
+  const canListen = forceListen ?? !!info?.youtube_playlist_id;   // 촬영용(shoot)은 플레이어 없이 판만 돌리므로 늘 됨
   const at = front && !front.divider && n > 0 ? (front.i + 0.5) / n : 0;
 
   const actions = front && !front.divider && (

@@ -874,11 +874,13 @@ export function createCrateEngine({ host, onFront, onOpen, onSettled, onPeel, on
     /** 맨 앞 판 열기 (정보 패널의 "Open record" 버튼 — 판을 누른 것과 같음) */
     openFront() { if (liveL() && N()) onOpen?.(sel, rectOf(hero)); else if (live() && N()) onOpen?.(wrap(Math.round(pos)), frontRect()); },
     /** 그리드 → Listening. start = 선반 왼쪽 끝이 될 카드 번호 · slug = 무대에 올릴 판 (없으면 start) */
-    toListen(list, start, { instant = false, slug = null } = {}) {
+    toListen(list, start, { instant = false, slug = null, pick: pickSlug = null } = {}) {
       cards = list; recum(); showAllArt(); useSpines = true;
       cardOff = Math.max(0, Math.min(start, N() - 1));
       pos = target = cardOff; shownFront = -1;
-      const want = slug ? cards.findIndex((c) => c.slug === slug) : -1;
+      // pick = 선반에서 뽑혀 무대로 올라갈 판을 정해 줌 (촬영용 — 평소엔 무작위)
+      const forced = pickSlug ? cards.findIndex((c) => c.slug === pickSlug && !c.divider) : -1;
+      const want = forced >= 0 ? forced : slug ? cards.findIndex((c) => c.slug === slug) : -1;
       sel = want >= 0 ? want : cardOff;
       if (cards[sel]?.divider) sel = Math.min(N() - 1, sel + 1);
       selK = 1; swap = null; L = 1; animL = null;
@@ -894,6 +896,11 @@ export function createCrateEngine({ host, onFront, onOpen, onSettled, onPeel, on
           pos = target = clampN(0, cardOff, shelfMax());
           const vis = Math.max(1, Math.min(N() - pos, Math.floor(LS.count - shelfLead())));
           let pick = pos + Math.floor(Math.random() * vis);
+          if (forced >= 0) {
+            // 정해 준 판이 선반에 보이는 자리에 오도록 선반을 넘겨 둠
+            if (forced < pos || forced >= pos + vis) pos = target = clampN(0, forced - Math.floor(vis / 2), shelfMax());
+            pick = forced;
+          }
           if (cards[pick]?.divider) pick = Math.min(N() - 1, pick + 1);
           sel = pick; selK = 0;
           enter = { kind: 'listen', t0: anim.t0 + 0.3, dur: 2.0 };

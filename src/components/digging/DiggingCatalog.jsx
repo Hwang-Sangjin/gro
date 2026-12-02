@@ -135,6 +135,28 @@ export default function DiggingCatalog({ initial, genreId, genre: initialGenre }
   // 'grid' | 'crate' | 'list' (Crate 는 지금 그리드의 판들로). 보기 사이는 커버가 날아가며 넘어감 · 돌아오면 보던 보기로
   const { view, flat, setView, arriving } = useViewSwitch(gridWrapRef);
   const in3d = view === "crate" || view === "listen";
+  // 촬영용 (/digging?shoot=1 · &album=<slug> — 2026-12-02): SNS 에 올릴 Listen 영상을 찍는 주소. 소리는 올릴 때 앱에서 입힘
+  //  열리자마자 Listen 으로 들어가고, YouTube 플레이어 없이 바늘이 내려가 판이 돎 (CrateView 의 shoot)
+  //  album 을 주면 그 판이 무대에 올라감 (아직 못 받은 판이면 남은 묶음을 받는 동안 8초까지 기다림). 없으면 평소처럼 무작위
+  const [shoot, setShoot] = useState(null);
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    if (q.has("shoot") && q.get("shoot") !== "0") setShoot({ album: q.get("album") || null });
+  }, []);
+  useEffect(() => {
+    const root = gridWrapRef.current;
+    if (!shoot || !root) return;
+    let done = false, t1 = 0;
+    const has = () => (shoot.album
+      ? [...root.querySelectorAll("[data-album-card]")].some((a) => a.dataset.albumSlug === shoot.album)
+      : !!root.querySelector("[data-album-card]"));
+    const open = () => { if (done) return; done = true; mo.disconnect(); clearTimeout(t0); t1 = setTimeout(() => setView("listen"), 900); };
+    const mo = new MutationObserver(() => { if (has()) open(); });
+    mo.observe(root, { childList: true, subtree: true });
+    const t0 = setTimeout(open, 8000);
+    if (has()) open();
+    return () => { mo.disconnect(); clearTimeout(t0); clearTimeout(t1); };
+  }, [shoot, setView]);
   const request = useRef(null);
   const [counts, setCounts] = useState(null);
   useEffect(() => {
@@ -189,11 +211,11 @@ export default function DiggingCatalog({ initial, genreId, genre: initialGenre }
       {/* 장르를 바꾸면 지금 판들이 접혀 사라진 뒤, 그리드만 새로 그려짐 (카드가 다시 펼쳐지며 등장) */}
       <div ref={gridWrapRef} aria-busy={switching} className={switching ? "pointer-events-none" : undefined}>
         <DiggingGrid key={`${current.key}:${current.initial.sort ?? ""}:${current.seed ?? ""}:${notOwned}`} initial={current.initial} genreId={current.genreId} query={query} onRequest={() => request.current?.open({ title: query.trim() })}
-          exclude={notOwned ? owned : null} loadAll={in3d} view={flat} arriving={arriving}
+          exclude={notOwned ? owned : null} loadAll={in3d || !!shoot} view={flat} arriving={arriving}
           lead={query.trim() ? null : <GenreDivider slug={current.key === "all" ? null : current.key} count={counts?.[current.key] ?? null} notOwned={notOwned} leaving={switching} sort={current.initial.sort ?? null} />} />
       </div>
       {/* Crate 보기: 그리드 위를 덮는 3D 크레이트 (Grid / Crate 버튼으로 전환) */}
-      <CrateView gridRef={gridWrapRef} view={in3d ? view : "grid"} flat={flat} dividers={query.trim() ? null : (current.initial.sort ?? null) === "artist" ? "letters" : "genre"} onViewChange={setView} title="Digging" total={notOwned || query.trim() ? null : counts?.[current.key] ?? null} />
+      <CrateView gridRef={gridWrapRef} view={in3d ? view : "grid"} flat={flat} dividers={query.trim() ? null : (current.initial.sort ?? null) === "artist" ? "letters" : "genre"} onViewChange={setView} shoot={shoot} title="Digging" total={notOwned || query.trim() ? null : counts?.[current.key] ?? null} />
       {/* 없는 판 요청 (로그인 사용자) — 검색 결과가 없을 때도 여기로 */}
       <RequestDialog ref={request} />
     </>
