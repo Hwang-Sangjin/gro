@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { SITE, GA_ID } from "@/lib/site";
 
-// Google Analytics 를 켰을 때(NEXT_PUBLIC_GA_ID)만 나타나는 항목들 — 꺼져 있으면 방침에도 안 나옴
+// Google Analytics 를 켰을 때(lib/site 의 GOOGLE_TAG)만 나타나는 항목들 — 꺼져 있으면 방침에도 안 나옴
 const GA = Boolean(GA_ID);
 
 const mail = <a href={`mailto:${SITE.email}`}>{SITE.email}</a>;
