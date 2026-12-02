@@ -557,9 +557,9 @@ export default function CrateView({ gridRef, view, onViewChange, title, total = 
           <div className="absolute inset-0 bg-(--bg)" />
           <div className="absolute inset-0 bg-(--paper-surface,var(--bg)) bg-(image:--paper-texture-image) bg-repeat bg-blend-soft-light opacity-(--paper-texture-opacity) [background-size:var(--paper-texture-size)_var(--paper-texture-size)]" />
           {/* Listening: 앨범 색의 흐르는 배경(화면 전체 — 헤더 아래까지 한 장) + 그 위의 종이 결. 종이 위로 서서히 나타나고 사라짐.
-              바탕색은 WebGL 을 못 쓸 때 보이는 단색 */}
+              바탕색은 WebGL 을 못 쓸 때 보이는 단색. starting:opacity-0 = 처음 생길 때도 서서히 (2026-12-02 고침: 페이지를 열고 처음 Listen 에 들어가면 배경이 한 번에 바뀌었음) */}
           {fluid && theme && (
-            <div className={`absolute inset-0 isolate transition-opacity ease-in-out motion-reduce:transition-none ${tinted ? "opacity-100 duration-[1600ms]" : "opacity-0 duration-[600ms]"}`} style={{ backgroundColor: theme.background }}>
+            <div className={`absolute inset-0 isolate transition-opacity ease-in-out starting:opacity-0 motion-reduce:transition-none ${tinted ? "opacity-100 duration-[1600ms]" : "opacity-0 duration-[600ms]"}`} style={{ backgroundColor: theme.background }}>
               <ListenFluid on={tinted} color={theme.background} ink={theme.foreground} playing={spinning} track={music.track ?? null} source={discSource} className="absolute inset-0 h-full w-full" />
               <span className="absolute inset-0 bg-(image:--paper-texture-image) bg-[length:var(--paper-texture-size)_var(--paper-texture-size)] bg-repeat opacity-(--paper-texture-opacity) mix-blend-soft-light" />
             </div>
