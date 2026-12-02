@@ -7,17 +7,18 @@ import "@fontsource/monoton/400.css";   // 디스플레이 제목 (lib/fonts.js 
 import "./globals.css";
 import { THEME_BOOT } from "@/lib/themeBoot";
 import { SITE } from "@/lib/site";
+import Analytics from "@/components/Analytics";
 
 
 export const metadata = {
   metadataBase: new URL(SITE.url),   // 상대 주소(canonical·공유 이미지)를 이 주소 기준으로
   title: "Grooves",
-  description: "Vinyl digging for record collectors — find records, listen, and keep your collection.",
+  description: SITE.description,
   // 링크 카드(카톡·SNS): 이미지는 app/opengraph-image.js (페이지마다 따로 있으면 그쪽)
   openGraph: {
     type: "website", siteName: "Grooves", locale: "en_US",
     title: "Grooves",
-    description: "Vinyl digging for record collectors — find records, listen, and keep your collection.",
+    description: SITE.description,
   },
   twitter: { card: "summary_large_image" },
   // 검색엔진 소유 확인 (Google Search Console · 네이버 서치어드바이저는 받으면 other 에 추가)
@@ -42,6 +43,7 @@ export default function RootLayout({ children }) {
       <body>
         {/* ReactLenis / Navbar / Preloader 는 전부 Providers 안으로 이동 */}
         <Providers>{children}</Providers>
+        <Analytics />
       </body>
     </html>
   );

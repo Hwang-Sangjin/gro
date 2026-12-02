@@ -1,11 +1,13 @@
 // /lab/brick — 앨범 커버·내 사진을 32×32 브릭 모자이크로 (3D 판 + 색별 개수)
 import PageShell from "@/components/layout/PageShell";
 import BrickStudio from "@/components/brick/BrickStudio";
+import { pageMeta } from "@/lib/seo";
 
-export const metadata = {
+export const metadata = pageMeta({
   title: "Brick · Lab · Grooves",
   description: "Turn an album cover or your own photo into a 32×32 brick mosaic and see how many bricks of each color you need.",
-};
+  path: "/lab/brick",
+});
 
 export default function BrickPage() {
   return (

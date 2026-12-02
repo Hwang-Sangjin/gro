@@ -1,7 +1,10 @@
 // 개인정보처리방침 — 개인정보 보호법(대한민국) 필수 항목 순서에 맞춤
 // 수집 항목이 바뀌면(새 기능·새 외부 서비스) 여기와 SITE.legalUpdated 를 같이 고칠 것
 import Link from "next/link";
-import { SITE } from "@/lib/site";
+import { SITE, GA_ID } from "@/lib/site";
+
+// Google Analytics 를 켰을 때(NEXT_PUBLIC_GA_ID)만 나타나는 항목들 — 꺼져 있으면 방침에도 안 나옴
+const GA = Boolean(GA_ID);
 
 const mail = <a href={`mailto:${SITE.email}`}>{SITE.email}</a>;
 
@@ -43,6 +46,7 @@ export const PRIVACY = [
             ["Requesting a record", "What you type in the request form (album, artist, notes, release details, tracks, links) and any cover image you upload", "Only if you send a request"],
             ["Using the site", "A sign-in session cookie, your light/dark theme choice, and short-lived navigation state stored in your browser", "Needed for the site to work"],
             ["Every visit", "Standard server logs kept by our hosting providers (IP address, browser type, time of request)", "Collected automatically for security"],
+            ...(GA ? [["Every visit (statistics)", "Pages you view, how you arrived, your approximate location (country and city), device and browser type, and a random visitor ID kept in a cookie — through Google Analytics", "Collected automatically; you can turn it off (see Cookies)"]] : []),
           ]}
         />
         <p>We don’t use advertising trackers, sell data, or build marketing profiles.</p>
@@ -95,7 +99,9 @@ export const PRIVACY = [
           rows={[
             ["Supabase, Inc.", "Database, sign-in and file storage, on servers in Seoul, Korea", "Account details, collection, requests, uploaded covers"],
             ["Vercel, Inc.", "Hosting and delivering the website, on servers in Seoul, Korea", "Server logs (IP address, browser type)"],
-            ["Google LLC", "Google sign-in; the YouTube player on album pages", "Sign-in details; the YouTube player loads only after you press play"],
+            GA
+              ? ["Google LLC", "Google sign-in; the YouTube player on album pages; visit statistics (Google Analytics)", "Sign-in details; the YouTube player loads only after you press play; pages viewed, device type and a random visitor ID"]
+              : ["Google LLC", "Google sign-in; the YouTube player on album pages", "Sign-in details; the YouTube player loads only after you press play"],
           ]}
         />
         <p>We may also disclose information if the law requires it.</p>
@@ -113,10 +119,12 @@ export const PRIVACY = [
           head={["Recipient", "Country", "What and when", "Why · how long"]}
           rows={[
             ["Vercel, Inc.", "Its global delivery network (the location nearest you)", "IP address and browser type — when images, fonts and scripts are delivered, over an encrypted connection", "Delivering the site quickly · kept under Vercel’s log retention"],
-            ["Google LLC", "United States", "Email, name and profile photo — when you sign in; IP address — when you press play on a YouTube player", "Sign-in and video playback · kept under Google’s privacy policy"],
+            GA
+              ? ["Google LLC", "United States", "Email, name and profile photo — when you sign in; IP address — when you press play on a YouTube player; pages viewed, device type and a random visitor ID — on each visit (Google Analytics)", "Sign-in, video playback and visit statistics · kept under Google’s privacy policy (statistics for up to 14 months)"]
+              : ["Google LLC", "United States", "Email, name and profile photo — when you sign in; IP address — when you press play on a YouTube player", "Sign-in and video playback · kept under Google’s privacy policy"],
           ]}
         />
-        <p>If you don’t want your information to leave Korea, you can browse {SITE.name} without signing in and without playing videos. Features that need an account (collection, requests) won’t be available.</p>
+        <p>If you don’t want your information to leave Korea, you can browse {SITE.name} without signing in and without playing videos{GA ? ", with analytics cookies blocked" : ""}. Features that need an account (collection, requests) won’t be available.</p>
       </>
     ),
   },
@@ -135,10 +143,11 @@ export const PRIVACY = [
     title: "Cookies and local storage",
     body: (
       <>
-        <p>We use only what the site needs to work:</p>
+        <p>{GA ? "We use what the site needs to work, plus one set of cookies for visit statistics:" : "We use only what the site needs to work:"}</p>
         <ul>
           <li><b>Sign-in cookies</b> keep you logged in.</li>
           <li><b>Local storage</b> remembers your light/dark theme and where you came from when opening an album.</li>
+          {GA && <li><b>Analytics cookies</b> (<code>_ga</code>, from Google Analytics) count visits and show us which pages are read. They aren’t used for advertising. To turn them off, block them in your browser or install <a href="https://tools.google.com/dlpage/gaoptout" target="_blank" rel="noopener noreferrer">Google’s opt-out add-on</a>.</li>}
         </ul>
         <p>You can clear or block these in your browser settings. If you block cookies, you won’t be able to sign in.</p>
       </>

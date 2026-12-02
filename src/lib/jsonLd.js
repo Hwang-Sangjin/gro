@@ -37,3 +37,35 @@ export function storyLd(s) {
     author: org, publisher: org,
   };
 }
+
+// Home: 이 사이트가 무엇인지 (검색 결과에 주소 대신 사이트 이름 "Grooves" 가 뜨게)
+export function siteLd() {
+  const org = { "@type": "Organization", "@id": `${SITE.url}/#org`, name: SITE.name, url: SITE.url, logo: `${SITE.url}/apple-icon.png` };
+  return {
+    "@context": "https://schema.org", "@type": "WebSite", "@id": `${SITE.url}/#website`, url: SITE.url,
+    name: SITE.name, description: SITE.description, inLanguage: ["en", "ko"], publisher: org,
+  };
+}
+
+// Map: 지도에 올린 장소 목록 (장소는 브라우저에서 불러와 그리므로 HTML 에는 없음 → 이름 · 주소 · 좌표를 표로 따로 알려 줌)
+//  행사(페어 · 팝업)는 기간이 지나면 사라지는 것이라 뺌
+const PLACE_TYPE = { shop: "MusicStore", bar: "BarOrPub", listening: "LocalBusiness" };
+export function placesLd(places) {
+  const items = places.filter((p) => PLACE_TYPE[p.kind]);
+  return {
+    "@context": "https://schema.org", "@type": "ItemList", "@id": `${SITE.url}/lab/map#places`,
+    name: `Record shops, LP bars and listening rooms in ${SITE.city}`, numberOfItems: items.length,
+    itemListElement: items.map((p, i) => ({
+      "@type": "ListItem", position: i + 1,
+      item: {
+        "@type": PLACE_TYPE[p.kind], name: p.name,
+        ...(p.name_en && { alternateName: p.name_en }),
+        ...(p.note && { description: p.note }),
+        ...(p.address && { address: { "@type": "PostalAddress", streetAddress: p.address, ...(p.address.startsWith("서울") && { addressLocality: SITE.city }), addressCountry: "KR" } }),
+        geo: { "@type": "GeoCoordinates", latitude: p.lat, longitude: p.lng },
+        ...((p.website || p.map_url) && { url: p.website || p.map_url }),
+        ...(p.instagram && { sameAs: `https://www.instagram.com/${p.instagram}/` }),
+      },
+    })),
+  };
+}
