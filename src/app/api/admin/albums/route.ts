@@ -19,6 +19,11 @@ const discFromSide = (side: string) =>
 
 const YT_ID = /^[A-Za-z0-9_-]+$/;
 
+// slug 에 들어가면 안 되는 빈칸: 공백 · 탭 · 줄바꿈(\s) + 눈에 안 보이는 폭 0 문자
+const SPACE = "[\\s\\u200B-\\u200D\\u2060\\uFEFF]";
+const EDGE_SPACE = new RegExp(`^${SPACE}+|${SPACE}+$`, "g");
+const INNER_SPACE = new RegExp(SPACE);
+
 // 플레이리스트 링크를 넣어도 list= 값만 뽑아낸다
 // https://www.youtube.com/watch?v=xxx&list=OLAK5uy_...&index=2 → OLAK5uy_...
 function toPlaylistId(value?: string | null) {
@@ -68,9 +73,18 @@ export async function POST(req: Request) {
     const payload = JSON.parse(String(form.get("payload") ?? "{}"));
     const cover = form.get("cover");
 
+    // slug 는 그대로 페이지 주소가 됨 → 앞뒤에 딸려 온 공백 · 탭 · 줄바꿈(붙여 넣을 때 생김)은 잘라내고, 가운데에 있으면 거절
+    //  (2026-12-02: 끝에 탭이 붙은 slug 가 저장되어 그 앨범 페이지가 열리지 않았음)
+    payload.slug = String(payload.slug ?? "").replace(EDGE_SPACE, "");
     if (!payload.slug || !payload.title || !payload.artists?.length) {
       return Response.json(
         { error: "Slug, title and artist are required." },
+        { status: 400 },
+      );
+    }
+    if (INNER_SPACE.test(payload.slug)) {
+      return Response.json(
+        { error: `The slug “${payload.slug}” has a space in it. Use hyphens instead, like “artist-album-title”.` },
         { status: 400 },
       );
     }
