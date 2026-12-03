@@ -517,6 +517,15 @@ export default function CrateView({ gridRef, view, onViewChange, title, total = 
     setNowSpinning({ slug: front.slug, title: front.title, artist: front.artist });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode3d, front?.slug, info, stageReady]);
+  // 촬영용: 녹화 도구(recordings/tools/record.mjs)가 정한 순간에 판을 바꿀 수 있게 — 다른 판에서 바뀌는 장면부터 찍을 때
+  useEffect(() => {
+    if (!shoot) return;
+    window.__groovesShoot = {
+      has: (slug) => cardsRef.current.some((c) => c.slug === slug && !c.divider),
+      pick: (slug) => !!engineRef.current?.pick(slug),
+    };
+    return () => { delete window.__groovesShoot; };
+  }, [shoot]);
   // 촬영용: 처음 올라온 판 · 책등을 눌러 올린 판은 무대가 가만히 선 뒤 잠깐 있다가 바늘이 내려감
   useEffect(() => {
     if (!shoot || mode3d !== "listen" || !front || front.divider || !stageReady) return;

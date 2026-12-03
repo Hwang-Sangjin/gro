@@ -944,6 +944,13 @@ export function createCrateEngine({ host, onFront, onOpen, onSettled, onPeel, on
       run();
       return true;
     },
+    /** Listening: 그 slug 의 판을 무대로 올림 (그 책등을 누른 것과 같음 — 촬영용, CrateView 의 shoot). 지금 올릴 수 없으면 false */
+    pick(slug) {
+      const i = cards.findIndex((c) => c.slug === slug && !c.divider);
+      if (i < 0 || i === sel || !liveL() || swap) return false;
+      select(i);
+      return true;
+    },
     /** 그 번호의 판(칸막이)으로 넘김: Crate = 맨 앞으로 · Listen = 선반 왼쪽 끝으로 */
     goTo(i) {
       if (i < 0 || i >= N()) return;
