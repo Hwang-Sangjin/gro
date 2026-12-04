@@ -221,7 +221,17 @@ function AtoZ03() {
   );
 }
 
-const COVERS = { "sakamoto-portrait": SakamotoPortrait, "sakamoto-1996": Sakamoto, "sakamoto-type": SakamotoType, "sakamoto-frame": SakamotoFrame, caesar: Caesar, "autumn-doodle": AutumnDoodle, fair: Fair, "fair-poster": FairPoster, "sse-poster": SsePoster, autumn: Autumn, record: Record, "a-to-z-01": AtoZ01, "a-to-z-02": AtoZ02, "a-to-z-03": AtoZ03 };
+// Vinyl A to Z 03 — 사용자가 준 손그림 턴테이블 (2026-12-04 확정 썸네일, 900px webp)
+function AtoZ03Art() {
+  return (
+    <svg viewBox="0 0 400 400" className="size-full" aria-hidden="true">
+      <rect width="400" height="400" fill="#000" />
+      <image href="/images/news/how-a-turntable-works/thumb.webp" width="400" height="400" preserveAspectRatio="xMidYMid slice" />
+    </svg>
+  );
+}
+
+const COVERS = { "a-to-z-03-art": AtoZ03Art, "sakamoto-portrait": SakamotoPortrait, "sakamoto-1996": Sakamoto, "sakamoto-type": SakamotoType, "sakamoto-frame": SakamotoFrame, caesar: Caesar, "autumn-doodle": AutumnDoodle, fair: Fair, "fair-poster": FairPoster, "sse-poster": SsePoster, autumn: Autumn, record: Record, "a-to-z-01": AtoZ01, "a-to-z-02": AtoZ02, "a-to-z-03": AtoZ03 };
 export default function StoryCover({ name, className = "" }) {
   const C = COVERS[name] ?? Record;
   // 위치(position)는 부르는 쪽이 정하면 그대로 — 기본 relative 를 같이 두면 CSS 순서상 relative 가 이겨서

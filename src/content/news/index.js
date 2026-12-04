@@ -20,7 +20,7 @@ const ALL = [
     dek: "플래터, 톤암, 카운터웨이트, 안티스케이팅 — Grooves의 턴테이블을 스크롤하며 부품 하나씩 살펴봐요. Vinyl A to Z 세 번째 이야기.",
     date: "2026-12-04",
     read: "5 min",
-    cover: "a-to-z-03",
+    cover: "a-to-z-03-art",
     homeArt: "care",
   },
   {
