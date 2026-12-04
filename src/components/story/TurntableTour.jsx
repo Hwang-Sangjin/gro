@@ -231,6 +231,9 @@ export default function TurntableTour({ steps, renderCard, dropLabel = "Drop the
 
     const _t = new THREE.Vector3(), _p = new THREE.Vector3(), _v = new THREE.Vector3(), seatW = new THREE.Vector3();
     let spin = 0, omega = 0, lift = 0, last = performance.now(), time = 0;
+    // 판 내려오기 (시간으로): recT 0 = 위(안 보임) → 1 = 플래터에 앉음. recSpin = 판의 회전 (공중에서는 거의 안 돎)
+    let recT = 0, recWant = 0, recSpin = 0, armK = 0;
+    const REC = { from: 0.22, down: 1.7, up: 0.9 };   // 내려오기 시작 높이(m) · 내려오는 시간(초) · 올라가는 시간(초)
     const frame = (now) => {
       raf = requestAnimationFrame(frame);
       const dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt;
@@ -256,11 +259,16 @@ export default function TurntableTour({ steps, renderCard, dropLabel = "Drop the
       spin += omega * dt;
       if (platter) platter.rotation.y = spin;
       if (record) {
-        // 판: 8 단계 앞에서 위에서 내려와 앉음 · 같이 돎
-        const k = sr(s, 7.3, 7.7);
-        record.group.visible = k > 0.001;
-        record.group.position.y = record.seatTop + 0.00095 + (1 - k) * 0.08;
-        record.group.rotation.y = spin;
+        // 판: 08 단계 화면이 오면 위에서 천천히 내려와 앉음 (2026-12-04 사용자: 예전엔 스크롤 구간에 묶여 순간이동처럼 보였음)
+        //  스크롤 위치가 아니라 시간으로 움직임 → 빨리 넘겨도 끝까지 내려옴 · 위로 되돌리면(07 이하) 다시 올라가 사라짐
+        if (s > 7.7) recWant = 1; else if (s < 7.45) recWant = 0;
+        recT = reduced ? recWant : recWant > recT ? Math.min(1, recT + dt / REC.down) : Math.max(0, recT - dt / REC.up);
+        const fall = 1 - Math.pow(1 - recT, 3);                      // 처음엔 조금 빠르게, 닿기 전엔 천천히
+        record.group.visible = recT > 0.001;
+        record.group.position.y = record.seatTop + 0.00095 + (1 - fall) * REC.from;
+        record.group.rotation.set((1 - fall) * 0.06, record.group.rotation.y, (1 - fall) * -0.04);   // 살짝 기운 채 내려와 수평으로 앉음
+        recSpin += omega * dt * Math.pow(recT, 6);                    // 앉을 때쯤부터 플래터와 같이 돎
+        record.group.rotation.y = recSpin;
       }
       // 6 카운터웨이트: 추가 앞으로 돌며 침압이 0 → 2.0g
       const g = sr(s, 5.55, 5.95);
@@ -276,7 +284,10 @@ export default function TurntableTour({ steps, renderCard, dropLabel = "Drop the
       lift += (liftWant - lift) * (1 - Math.exp(-dt * 6));
       if (st.dropped && st.dropT >= 1 && !st.landed) { st.landed = true; sound.needleDown(); }
       if (!st.dropped) st.landed = false;
-      if (swing) { swing.rotation.y = ARM_SWING * Math.max(in8, in10); swing.rotation.x = ARM_LIFT * lift; }
+      // 톤암은 판이 다 앉은 뒤에야 판 위로 (판보다 먼저 들어가던 순서를 바꿈) · 부드럽게 따라감
+      const armWant = Math.max(in8, in10) * (recT >= 0.98 ? 1 : 0);
+      armK += (armWant - armK) * (1 - Math.exp(-dt * (reduced ? 60 : 3.2)));
+      if (swing) { swing.rotation.y = ARM_SWING * armK; swing.rotation.x = ARM_LIFT * lift; }
       if (parts) parts.handle.rotation.x = -0.5 * lift;
       // 9 덮개: 닫혔다가 10 에서 다시 열림
       const lidOn = s > 8.45 && s < 9.6;
