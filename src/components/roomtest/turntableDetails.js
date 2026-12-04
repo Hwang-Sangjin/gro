@@ -50,6 +50,31 @@ const spaced = (x, s, cx, cy, gap) => {   // 자간을 벌린 글자 (가운데 
  * root: 턴테이블 부품이 들어 있는 노드 · P: 재질을 만드는 함수 (turntableLook 의 MeshPhysicalMaterial) · track(mat): 반사 세기를 같이 받게 등록
  * 돌려주는 것: { dispose() }
  */
+// 데크(검은 판) 윗면의 외곽 — 본체 좌표의 볼록 껍질 [x, z] 목록 + 윗면 높이 + 가운데
+function deckOutline(plinth) {
+  let deck = null;
+  plinth.traverse((o) => { if (!deck && o.isMesh && /mat_tt_deck_black/.test(o.material?.name ?? "")) deck = o; });
+  const pos = deck?.geometry?.attributes?.position;
+  if (!pos) return null;
+  // 본체 기준 변환: 지역 행렬을 거슬러 곱함 (세계 행렬의 역행렬은 쓰지 않음 — Home 에서는 reveal 클립이 크기를 0 으로 두는 순간이 있어 역행렬이 깨짐)
+  const toPlinth = new THREE.Matrix4();
+  for (let o = deck; o && o !== plinth; o = o.parent) { o.updateMatrix(); toPlinth.premultiply(o.matrix); }
+  const v = new THREE.Vector3(), all = [];
+  let top = -Infinity;
+  for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(toPlinth); all.push([v.x, v.y, v.z]); if (v.y > top) top = v.y; }
+  const pts = all.filter((p) => p[1] > top - 0.0006).map((p) => [p[0], p[2]]);
+  if (pts.length < 3) return null;
+  // 볼록 껍질 (monotone chain)
+  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower = [], upper = [];
+  for (const p of pts) { while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop(); lower.push(p); }
+  for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop(); upper.push(p); }
+  const hull = lower.slice(0, -1).concat(upper.slice(0, -1));
+  const cx = hull.reduce((a, p) => a + p[0], 0) / hull.length, cz = hull.reduce((a, p) => a + p[1], 0) / hull.length;
+  return { pts: hull, y: top, cx, cz };
+}
+
 export function addTurntableDetails({ root, P, track }) {
   const plinth = root.getObjectByName("Turntable_Plinth"), platter = root.getObjectByName("Turntable_Platter");
   if (!plinth) return { dispose() {} };
@@ -155,10 +180,28 @@ export function addTurntableDetails({ root, P, track }) {
   plateFace.castShadow = false;
 
   // ── 이음 틈: 데크 둘레를 따라 가는 어두운 홈 (본체에 끼워진 판으로 보이게)
+  //  (2026-12-04) 예전엔 모서리가 뾰족한 직사각형이라, 모서리가 깎인 실제 데크와 어긋나 크림색 틈이 보였고 데크 윗면보다 0.3mm 낮아 군데군데 끊겼음
+  //  → 데크 메시(mat_tt_deck_black) 윗면의 외곽(볼록 껍질)을 따라, 안쪽으로 t 만큼 들어온 띠를 윗면 바로 위에 깜. 데크를 못 찾으면 예전 직사각형
   {
-    const hx = 0.2082, hz = 0.1599, t = 0.0011, y = DECK - 0.0002;
-    for (const [w, d, x, z] of [[hx * 2 + t, t, 0, hz], [hx * 2 + t, t, 0, -hz], [t, hz * 2 + t, hx, 0], [t, hz * 2 + t, -hx, 0]])
-      add(new THREE.BoxGeometry(w, 0.0008, d), slot, x, y, z).castShadow = false;
+    const t = 0.0011;
+    const outline = deckOutline(plinth);
+    if (outline) {
+      const { pts, y, cx, cz } = outline;
+      for (let i = 0; i < pts.length; i++) {
+        const [x0, z0] = pts[i], [x1, z1] = pts[(i + 1) % pts.length];
+        const len = Math.hypot(x1 - x0, z1 - z0);
+        if (len < 0.0004) continue;
+        let nx = -(z1 - z0) / len, nz = (x1 - x0) / len;                 // 변의 법선 — 데크 가운데 쪽으로
+        const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+        if (nx * (cx - mx) + nz * (cz - mz) < 0) { nx = -nx; nz = -nz; }
+        const m = add(new THREE.BoxGeometry(len + t, 0.0004, t), slot, mx + nx * t * 0.5, y + 0.0002, mz + nz * t * 0.5);
+        m.rotation.y = -Math.atan2(z1 - z0, x1 - x0); m.castShadow = false;
+      }
+    } else {
+      const hx = 0.2082, hz = 0.1599, y = DECK - 0.0002;
+      for (const [w, d, x, z] of [[hx * 2 + t, t, 0, hz], [hx * 2 + t, t, 0, -hz], [t, hz * 2 + t, hx, 0], [t, hz * 2 + t, -hx, 0]])
+        add(new THREE.BoxGeometry(w, 0.0008, d), slot, x, y, z).castShadow = false;
+    }
   }
 
   // ── 나사: 데크 네 귀퉁이 (일자 홈)

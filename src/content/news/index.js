@@ -14,12 +14,12 @@ export const categoryName = (key) => CATEGORIES.find((c) => c.key === key)?.name
 const ALL = [
   {
     slug: "how-a-turntable-works",
-    draft: true,   // 2026-11-24 사용자: 아직 공개할 품질이 아님 → 테스트용 (12-03 Chapter 03 로 다시 만듦, 아직 공개 전)
+    draft: true,   // 2026-11-24 사용자: 아직 공개할 품질이 아님 → 테스트용 (12-04 3D 스크롤 투어로 되돌려 고치는 중, 아직 공개 전)
     category: "guide",
-    title: "How a Turntable Plays",
-    dek: "홈의 두 벽, 자석과 코일, 포노 앰프, 그리고 침압과 안티스케이팅 — 바늘 끝에서 스피커까지 따라가요. Vinyl A to Z 세 번째 이야기.",
-    date: "2026-12-03",
-    read: "7 min",
+    title: "How a Turntable Works",
+    dek: "플래터, 톤암, 카운터웨이트, 안티스케이팅 — Grooves의 턴테이블을 스크롤하며 부품 하나씩 살펴봐요. Vinyl A to Z 세 번째 이야기.",
+    date: "2026-12-04",
+    read: "5 min",
     cover: "a-to-z-03",
     homeArt: "care",
   },
