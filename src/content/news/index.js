@@ -14,7 +14,6 @@ export const categoryName = (key) => CATEGORIES.find((c) => c.key === key)?.name
 const ALL = [
   {
     slug: "how-a-turntable-works",
-    draft: true,   // 2026-11-24 사용자: 아직 공개할 품질이 아님 → 테스트용 (12-04 3D 스크롤 투어로 되돌려 고치는 중, 아직 공개 전)
     category: "guide",
     title: "How a Turntable Works",
     dek: "플래터, 톤암, 카운터웨이트, 안티스케이팅 — Grooves의 턴테이블을 스크롤하며 부품 하나씩 살펴봐요. Vinyl A to Z 세 번째 이야기.",
